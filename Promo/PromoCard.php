@@ -52,7 +52,7 @@ final class PromoCard
      * Variables of templates/_promoCard.twig from the tip line's variables (PromoLine::variables()), null without a line.
      *
      * @param array<string, mixed>|null $line
-     * @return array{id: string, days: int, demo: bool, name: string, text: string, link: string, url: string, external: bool, note: string, title: string, pauseDays: int}|null
+     * @return array{id: string, days: int, demo: bool, name: string, text: string, link: string, url: string, external: bool, note: string, title: string, trialDays: string, price: string, pauseDays: int}|null
      */
     public static function fromLine(?array $line, string $more): ?array
     {
@@ -73,6 +73,9 @@ final class PromoCard
             'external' => (bool) $line['external'],
             'note' => (string) $line['note'],
             'title' => (string) $line['note'] !== '' ? (string) $line['note'] : (string) $line['link'],
+            // the free trial of a paid plugin, '' without one
+            'trialDays' => (string) $line['trialDays'],
+            'price' => (string) $line['price'],
             // demo mode (test instances): the plain rotation, the card hides for the browser session only
             'pauseDays' => (bool) $line['demo'] ? 0 : self::PAUSE_DAYS,
         ];

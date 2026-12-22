@@ -95,8 +95,8 @@
         >×</button>
       </p>
     </figure>
-    <!-- the key numbers: one band of groups ("last 30 minutes", "today"), each with a heading and
-         one-word labels; the columns follow the cells (bandLayout) -->
+    <!-- the key numbers: framed cards in groups ("last 30 minutes", "today"), each group with a
+         heading and one-word labels; the columns follow the cards (bandLayout) -->
     <div class="fwld-kpis" :class="{ 'fwld-kpis--row': layout.oneRow }">
       <!-- a group named by its heading, no landmark; its help is the tooltip -->
       <div
@@ -170,7 +170,10 @@ const COUNT_MS = 700;
 /** numbers the bands of a page, for the ids of their group headings */
 let bands = 0;
 
-/** How a key number compares: "+12 %", "compared with last Tuesday at this time", its tooltip. */
+/**
+ * How a key number compares: "+12 %", "vs last week" (short, so the cards stay low) and the tooltip
+ * with the weekday, the time and the number.
+ */
 export interface KpiChange {
   percent: string;
   direction: 'up' | 'down' | 'same';

@@ -454,49 +454,44 @@
   background: none;
 }
 
-// the key numbers: one band of two groups inside the pulse box, the chosen window and today, with no cards and so one
-// border level fewer; a hairline above the band, a dividing line between the groups where they stand side by side.
-// The board measures the band and sets the classes (board.ts bandLayout): the columns follow the cells (4 + 2 or
-// 3 + 1, never 5 + 1); where the groups do not fit side by side, each takes a row of the same columns, two on phones
+// the key numbers: two groups of cards inside the pulse box, the chosen window and today. Every number has its frame, so
+// name and number read as one thing also where the cards are wide. The board measures the room and sets the classes
+// (board.ts bandLayout): the columns follow the cards (4 + 2 or 3 + 1, never 5 + 1); where the groups do not fit side by
+// side, each takes a row of the same columns, two in a narrow widget, one on most phones
 .fwld-kpis {
   display: flex;
   flex: 1 1 100%;
   flex-wrap: wrap;
-  gap: 14px 16px;
+  // between the groups side by side: KPI_GROUP_SPACE of bandLayout
+  gap: 14px 24px;
   margin: 14px 0 0;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--fwld-border);
 }
 
 .fwld-kpis__group {
+  display: flex;
   flex: 1 1 100%;
+  flex-direction: column;
   min-width: 0;
 }
 
-// side by side: each group as wide as its cells, so every cell gets about the same width
+// side by side: each group as wide as its cards and the 10 px gaps between them, so every card gets the same width
 .fwld-kpis--row .fwld-kpis__group--cols1 {
   flex: 1 1 0%;
 }
 
 .fwld-kpis--row .fwld-kpis__group--cols2 {
-  flex: 2 1 0%;
+  flex: 2 1 10px;
 }
 
 .fwld-kpis--row .fwld-kpis__group--cols3 {
-  flex: 3 1 0%;
+  flex: 3 1 20px;
 }
 
 .fwld-kpis--row .fwld-kpis__group--cols4 {
-  flex: 4 1 0%;
+  flex: 4 1 30px;
 }
 
-// the gap, the line and the room after it make KPI_GROUP_SPACE (33 px) of bandLayout
-.fwld-kpis--row .fwld-kpis__group + .fwld-kpis__group {
-  padding-left: 16px;
-  border-left: 1px solid var(--fwld-border);
-}
-
-// the group's name over its cells, small and in capitals like the key figures of Matomo's All Websites page; a card
+// the group's name over its cards, small and in capitals like the key figures of Matomo's All Websites page; a card
 // heading would take the text colour (.card h4), so with the board's class
 .fwld-board .fwld-kpis__heading {
   margin: 0 0 6px;
@@ -517,9 +512,11 @@
   text-transform: none;
 }
 
+// the cards of both groups keep one height, also when one says more (the comparison with last week)
 .fwld-kpis__cells {
   display: grid;
-  gap: 10px 16px;
+  flex: 1 1 auto;
+  gap: 10px;
   margin: 0;
   padding: 0;
 }
@@ -544,6 +541,27 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--fwld-border);
+  border-radius: 4px;
+  background: var(--fwld-surface);
+}
+
+// one card per row (most phones, a quarter of a dashboard): name and number on one line keep the board short, the
+// comparison below; a number too long for the line stands on the right under its name
+.fwld-kpis:not(.fwld-kpis--row) .fwld-kpis__group--cols1 .fwld-kpis__item {
+  flex-flow: row wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 10px;
+}
+
+.fwld-kpis:not(.fwld-kpis--row) .fwld-kpis__group--cols1 .fwld-kpis__value {
+  margin-left: auto;
+}
+
+.fwld-kpis:not(.fwld-kpis--row) .fwld-kpis__group--cols1 .fwld-kpis__change {
+  flex: 1 1 100%;
 }
 
 // "Today" with its visits alone: the comparison under the number gets the whole row
@@ -559,16 +577,18 @@
   overflow-wrap: anywhere;
 }
 
+// 20 px: "123.456,78 €" fits into the narrowest card of the row of six
 .fwld-kpis__value {
   margin: 2px 0 0;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
   // a value wider than its cell breaks instead of running into the next one
   overflow-wrap: anywhere;
 }
 
-// under a number: how it compares ("+12 % compared with last Tuesday at this time"); the sign says what the colour says
+// under a number: how it compares ("+12 % vs last week", the tooltip names weekday and number); the sign says what the
+// colour says
 .fwld-kpis__change {
   margin: 2px 0 0;
   color: var(--fwld-text-lighter);

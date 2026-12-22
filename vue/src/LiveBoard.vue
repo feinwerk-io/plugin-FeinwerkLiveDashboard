@@ -88,9 +88,9 @@
       </div>
     </header>
 
-    <p v-if="status.kind === 'stale'" class="fwld-board__warning">{{ tr('Stale') }}</p>
-    <!-- one sentence instead of a dozen empty panels; the tracking code may be missing; a div:
-         Matomo's rules for paragraphs in #content would take its spacing -->
+    <!-- divs: Matomo's rules for paragraphs in #content would take the spacing of both notes -->
+    <div v-if="status.kind === 'stale'" class="fwld-board__warning">{{ tr('Stale') }}</div>
+    <!-- one sentence instead of a dozen empty panels; the tracking code may be missing -->
     <div v-if="quiet" class="fwld-board__quiet">
       {{ tr('QuietBoard', 60) }}
       <a v-if="trackingCodeUrl" :href="trackingCodeUrl">{{ tr('QuietBoardCheck') }}</a>
@@ -688,7 +688,7 @@ export default defineComponent({
       return {
         percent: formatChange(change, this.language),
         direction,
-        against: this.tr('VersusLastWeek', weekday),
+        against: this.tr('VersusLastWeek'),
         help: this.tr('VersusLastWeekHelp', weekday, this.number(this.today.visitsLastWeek || 0)),
       };
     },

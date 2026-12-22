@@ -154,11 +154,14 @@ export function gridColumnsFor(width: number, gap: number, minColumn = GRID_MIN_
   return Math.max(1, Math.floor((w + g) / (minColumn + g)));
 }
 
-/** The narrowest key number cell of the band, and the gap between cells (board.less .fwld-kpis). */
-export const KPI_CELL_MIN = 120;
-export const KPI_GAP = 16;
-/** between two groups side by side: the gap, the dividing line and the room after it */
-export const KPI_GROUP_SPACE = 33;
+/**
+ * The narrowest card of a key number (120 px for the number, padding and frame), and the gap
+ * between cards (board.less .fwld-kpis).
+ */
+export const KPI_CELL_MIN = 142;
+export const KPI_GAP = 10;
+/** the gap between two groups side by side */
+export const KPI_GROUP_SPACE = 24;
 
 export interface BandLayout {
   /** the groups side by side in one row */
@@ -190,11 +193,11 @@ export function weekChange(today: TodayPayload, rounded: boolean): number | null
 }
 
 /**
- * The key numbers band from its width and the cells of each group: all groups in one row while
- * every cell keeps its width, so the columns follow the cells (4 + 2, never 5 + 1). Else each group
+ * The key numbers from the width they have and the cards of each group: all groups in one row while
+ * every card keeps its width, so the columns follow the cells (4 + 2, never 5 + 1). Else each group
  * takes a row of its own, all of them on the same columns so the cells line up: as many as the
- * largest group has where they fit, else two (phones), else one (a quarter of a dashboard), so a
- * value never runs out of its cell. Unmeasured (0): one row.
+ * largest group has where they fit, else two (a narrow widget), else one (most phones, a quarter
+ * of a dashboard), so a value never runs out of its card. Unmeasured (0): one row.
  */
 export function bandLayout(width: number, cells: number[]): BandLayout {
   const need = (n: number) => n * KPI_CELL_MIN + Math.max(0, n - 1) * KPI_GAP;

@@ -1,5 +1,23 @@
 # Changelog
 
+## 5.2.1
+
+Changed
+
+- The key numbers have their frames back: every number stands in its own card again, still grouped by the time window
+  and today. On most phones and in very narrow dashboard widgets name and number share one line.
+- The comparison of today's visits is shorter, for example "+12% vs last week", so all cards keep a low height. It still
+  counts the same weekday up to the same time; the tooltip names both and last week's number.
+- Tips on paid Feinwerk plugins (only admins see them) name the free trial if this Matomo can start one, with the price
+  beside it.
+
+Fixed
+
+- The legend of the map describes the colours so that it is right in dark mode too.
+- The note that the numbers are late no longer sticks to the box below it.
+- French, Italian and Spanish: the time of today's numbers reads as "data from 11:37", no longer as "today at 11:37".
+- German: the note about a turned off visits log uses words that fit Matomo 5 and Matomo 6.
+
 ## 5.2.0
 
 New

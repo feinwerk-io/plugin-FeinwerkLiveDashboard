@@ -207,7 +207,9 @@ results, email reports or embedded widgets. You see at most one tip per place an
 
 A tip for a Feinwerk plugin you already have installed is not shown. Without Feinwerk Campaign Manager, the campaigns
 tip offers this free plugin; with it installed, the tip opens its campaign overview; once it is connected, or switched
-off, that tip no longer shows. "×" hides a tip for 30 days in your browser; on the card it pauses the dashboard's card
+off, that tip no longer shows. If this Matomo can start a free trial of a paid plugin, its tip says so with the price
+beside it: super users get to the plugin's window in the Feinwerk Connector, where the trial starts, other admins to the
+store page. "×" hides a tip for 30 days in your browser; on the card it pauses the dashboard's card
 place for 30 days, like the cards of other Feinwerk plugins, whose "×" pauses this card too. The tips are part of the
 plugin: nothing is loaded from outside and nothing is sent. Links to feinwerk.io pages open in a new tab and carry only the campaign
 parameters `mtm_campaign`, `mtm_source` and `mtm_content`. The tip for Feinwerk Marketplace Connector takes a super
