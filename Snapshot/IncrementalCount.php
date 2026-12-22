@@ -12,14 +12,14 @@ namespace Piwik\Plugins\FeinwerkLiveDashboard\Snapshot;
 use Piwik\Plugins\FeinwerkLiveDashboard\Data\QueryTimeout;
 
 /**
- * A count since local midnight that does not read the whole day at every run (load test 2026-11-19: the today counters
- * were the one read that grows with a website's size). Rows older than the settle time count as complete: their sums
+ * A count since local midnight that does not read the whole day at every run (the today counters were the one read
+ * that grows with a website's size and the time of day). Rows older than the settle time count as complete: their sums
  * are kept as the base, and each run reads only the rows from the base's end, so the base grows by the minutes since the
  * last run, plus the recent minutes fresh (late rows of queued tracking or a lagging reader database still arrive
  * there). Once an hour the base is counted again from midnight, which also takes in rows that came later than the
  * settle time or were deleted. A recount that hits the statement limit keeps the base and is tried again an hour later.
  *
- * Only for rows whose time never changes (hits, conversions): visits move their last action time forward.
+ * Only for rows whose time never changes (conversions): visits move their last action time forward.
  */
 final class IncrementalCount
 {
@@ -67,6 +67,13 @@ final class IncrementalCount
 
         $state = ['day' => $dayStart, 'until' => $settled, 'full' => $full, 'sums' => $base];
         return [self::add($base, $read($settled, $now)), $state];
+    }
+
+    /** Whether a run goes on from a base of this day that is at most a recount old, so it only reads the last minutes. */
+    public static function isUpToDate(?array $state, int $dayStart, int $now, int $lag): bool
+    {
+        $settle = max(self::SETTLE_SECONDS, $lag + self::LAG_MARGIN_SECONDS);
+        return ($state['day'] ?? null) === $dayStart && $now - (int) ($state['until'] ?? 0) <= self::RECOUNT_SECONDS + $settle;
     }
 
     private static function valid(?array $state, array $zero, int $dayStart, int $now): bool

@@ -4,13 +4,13 @@
   @link    https://matomo.org
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
-  Feinwerk feedback kit (FeinwerkEmailReportsPro docs/feedback-kit.md): a question with
+  Feinwerk feedback bar: a question with
   thumbs up and down, sent through the plugin's API method sendFeedback (the Matomo server
   talks to Feinwerk, never the browser), and a support link in a new tab. To reuse it in
   another plugin, change PLUGIN and the "fwld-" class prefix; nothing else is plugin specific.
 -->
 <template>
-  <!-- footer variant A (Peter, 2026-11-13; Page Filter Report docs/footer.md): one row,
+  <!-- one compact row,
        never wrapped, the question cut with an ellipsis, borderless thumbs, a quiet Support
        link at the end; after a vote the thanks takes the place of question and thumbs -->
   <div
@@ -76,7 +76,10 @@ const THUMB_PATH = 'M3 10h4v10H3zM7 10l4-7c1.3 0 2.2 1.1 2 2.4L12.4 9H19a2 2 0 0
 
 type Vote = 'up' | 'down';
 
-/** delivered by the plugin (here getEditorMetadata): switch, support URL, plugin version */
+/**
+ * from the board's feedback prop (Widgets/GetLiveBoard::feedback()): switch, support URL, plugin
+ * version
+ */
 export interface FeedbackSettings {
   enabled: boolean;
   supportUrl: string;

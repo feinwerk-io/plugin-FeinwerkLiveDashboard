@@ -34,9 +34,13 @@ class Menu extends \Piwik\Plugin\Menu
             if (ConnectorInstaller::decide($env) === ConnectorInstaller::HIDDEN || !ConnectorInstaller::claim()) {
                 return;
             }
+            // the icon of the connector's own section. Matomo applies a section icon only when the section itself is
+            // added as an entry (as PrivacyManager does): without it the left menu shows its default arrow.
+            $menu->registerMenuIcon('FeinwerkLiveDashboard_ConnectorInstallerSection', 'icon-marketplace');
+            $menu->addItem('FeinwerkLiveDashboard_ConnectorInstallerSection', null, [], 1);
             $menu->addItem(
                 'FeinwerkLiveDashboard_ConnectorInstallerSection',
-                $env['present']
+                ConnectorInstaller::usableFiles($env)
                     ? 'FeinwerkLiveDashboard_ConnectorInstallerMenuActivate'
                     : 'FeinwerkLiveDashboard_ConnectorInstallerMenu',
                 $this->urlForAction('connectorInstaller'),

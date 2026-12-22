@@ -10,7 +10,7 @@
 namespace Piwik\Plugins\FeinwerkLiveDashboard\Engine;
 
 /**
- * Refresh interval and work of each tier per degrade level (concept 3.4 and 3.8).
+ * Refresh interval and work of each tier per degrade level.
  */
 final class Schedule
 {

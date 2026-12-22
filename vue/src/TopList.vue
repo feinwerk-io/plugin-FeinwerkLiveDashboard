@@ -8,7 +8,7 @@
   <section class="fwld-panel">
     <header class="fwld-panel__head">
       <h4 class="fwld-panel__title">{{ title }}</h4>
-      <span class="fwld-panel__window">{{ windowLabel }}</span>
+      <span v-if="windowLabel" class="fwld-panel__window">{{ windowLabel }}</span>
       <span v-if="estimated" class="fwld-panel__note" :title="estimatedHelp">
         {{ estimatedLabel }}
       </span>
@@ -29,18 +29,31 @@
           :aria-pressed="String(row.id) === selectedId ? 'true' : 'false'"
           @click="$emit('select', row.id)"
         >{{ display(row.label) }}</button>
+        <a
+          v-else-if="row.href"
+          class="fwld-list__label fwld-list__link"
+          :href="row.href"
+          :title="`${row.label}\n${openReport}`"
+          :aria-label="`${row.label}, ${openReport}`"
+        >{{ display(row.label) }}</a>
         <span v-else class="fwld-list__label" :title="row.label">{{ display(row.label) }}</span>
-        <span
-          class="fwld-list__rank"
-          :class="rankClass(changes[i])"
-          :title="rankTitle(changes[i])"
-        >{{ rankText(changes[i]) }}</span>
+        <!-- the arrow and number for the eye (with its tooltip), the words for screen readers -->
+        <span class="fwld-list__rank" :class="rankClass(changes[i])">
+          <template v-if="rankText(changes[i])">
+            <span
+              aria-hidden="true"
+              :title="rankTitle(changes[i])"
+            >{{ rankText(changes[i]) }}</span>
+            <span class="fwld-visually-hidden">{{ rankTitle(changes[i]) }}</span>
+          </template>
+        </span>
         <span v-flash="row.count" class="fwld-list__count">{{ number(row.count) }}</span>
         <span class="fwld-list__bar" aria-hidden="true">
           <span class="fwld-list__fill" :style="{ width: `${barWidth(row.count)}%` }" />
         </span>
       </li>
     </ol>
+    <Placeholder v-else-if="loading" />
     <p v-else class="fwld-panel__empty">{{ emptyText }}</p>
   </section>
 </template>
@@ -58,9 +71,11 @@ import {
   formatNumber, pageLanguage, pathLabel, share,
 } from './format';
 import { flash, rankChanges } from './motion';
+import Placeholder from './Placeholder.vue';
 import { Row } from './types';
 
 export default defineComponent({
+  components: { Placeholder },
   directives: { flash },
   emits: ['select'],
   props: {
@@ -70,6 +85,8 @@ export default defineComponent({
     max: { type: Number, default: 8 },
     estimated: { type: Boolean, default: false },
     emptyText: { type: String, default: '' },
+    /** no answer yet: placeholders instead of the empty text */
+    loading: { type: Boolean, default: false },
     paths: { type: Boolean, default: false },
     /** rows can be chosen (the countries list opens a country on the map) */
     selectable: { type: Boolean, default: false },
@@ -117,6 +134,10 @@ export default defineComponent({
     },
     estimatedHelp(): string {
       return translate('FeinwerkLiveDashboard_EstimatedHelp');
+    },
+    /** what a click on a linked row does */
+    openReport(): string {
+      return translate('FeinwerkLiveDashboard_OpenReport');
     },
   },
   methods: {

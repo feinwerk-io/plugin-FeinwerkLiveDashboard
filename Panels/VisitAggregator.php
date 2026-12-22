@@ -10,7 +10,7 @@
 namespace Piwik\Plugins\FeinwerkLiveDashboard\Panels;
 
 /**
- * One pass over the visit rows of a read (concept 3.4). Every visit counts for the read's total; for the list windows
+ * One pass over the visit rows of a read. Every visit counts for the read's total; for the list windows
  * (for example 3, 10, 30 and 60 minutes, nested) a visit goes into the smallest window that holds it, and the larger
  * windows are summed up at the end, so each row costs one bucket whatever the number of windows. Visits since
  * activeFrom count as "active now" with their exit page ("pages viewed now"). With a sparkline, every visit also
@@ -26,8 +26,10 @@ final class VisitAggregator
 
     private const TOP_PAGES = 50;
     private const TOP_CAMPAIGNS = 50;
-    private const TOP_CITIES = 100;
-    private const TOP_REGIONS = 300;
+    /** the most cities a list window keeps */
+    public const TOP_CITIES = 100;
+    /** the most regions a list window keeps: the longest list of the snapshot */
+    public const TOP_REGIONS = 300;
     private const BUCKET_KEYS = ['channels', 'campaigns', 'countries', 'devices'];
 
     /** @var array<string, string> window => from, smallest window first */
@@ -36,8 +38,6 @@ final class VisitAggregator
     private int $active = 0;
     private array $pagesNowUrls = [];
     private array $pagesNowTitles = [];
-    private array $channelsNow = [];
-    private array $countriesNow = [];
     /** @var array<string, array> window => counts of the visits only this window (not a smaller one) holds */
     private array $buckets = [];
     /** @var array<string, array{0: string, 1: string, 2: string, 3: float, 4: float}> city key => country, region, city, lat, lon */
@@ -62,7 +62,7 @@ final class VisitAggregator
         $this->windows = [];
         foreach ($windows as $name => $from) {
             $this->windows[(string) $name] = (string) $from;
-            $this->buckets[(string) $name] = ['visits' => 0, 'convertedVisits' => 0, 'campaignSources' => [], 'cities' => [], 'regions' => []]
+            $this->buckets[(string) $name] = ['visits' => 0, 'campaignSources' => [], 'cities' => [], 'regions' => []]
                 + array_fill_keys(self::BUCKET_KEYS, []);
         }
     }
@@ -102,9 +102,6 @@ final class VisitAggregator
                 if ($regionKey !== null) {
                     self::inc($bucket['regions'], $regionKey);
                 }
-                if (!empty($row['visit_goal_converted'])) {
-                    $bucket['convertedVisits']++;
-                }
                 self::inc($bucket['channels'], $type);
                 self::inc($bucket['countries'], $country);
                 self::inc($bucket['devices'], isset($row['config_device_type']) ? (int) $row['config_device_type'] : self::UNKNOWN_DEVICE);
@@ -124,8 +121,6 @@ final class VisitAggregator
             $this->active++;
             self::inc($this->pagesNowUrls, (int) ($row['visit_exit_idaction_url'] ?? 0));
             self::inc($this->pagesNowTitles, (int) ($row['visit_exit_idaction_name'] ?? 0));
-            self::inc($this->channelsNow, $type);
-            self::inc($this->countriesNow, $country);
         }
     }
 
@@ -133,11 +128,10 @@ final class VisitAggregator
     {
         $k = max(1, $this->k);
         $windows = [];
-        $sum = ['visits' => 0, 'convertedVisits' => 0, 'campaignSources' => [], 'cities' => [], 'regions' => []]
+        $sum = ['visits' => 0, 'campaignSources' => [], 'cities' => [], 'regions' => []]
             + array_fill_keys(self::BUCKET_KEYS, []);
         foreach ($this->buckets as $name => $bucket) {
             $sum['visits'] += $bucket['visits'];
-            $sum['convertedVisits'] += $bucket['convertedVisits'];
             foreach (array_merge(self::BUCKET_KEYS, ['campaignSources', 'cities', 'regions']) as $key) {
                 foreach ($bucket[$key] as $label => $count) {
                     $sum[$key][$label] = ($sum[$key][$label] ?? 0) + $count;
@@ -145,7 +139,6 @@ final class VisitAggregator
             }
             $windows[$name] = [
                 'visits' => $sum['visits'] * $k,
-                'convertedVisits' => $sum['convertedVisits'] * $k,
                 'channels' => TopList::top(self::scale($sum['channels'], $k), PHP_INT_MAX),
                 'campaigns' => TopList::top(self::scale($sum['campaigns'], $k), self::TOP_CAMPAIGNS),
                 'countries' => TopList::top(self::scale($sum['countries'], $k), PHP_INT_MAX),
@@ -173,8 +166,6 @@ final class VisitAggregator
             'activeNow' => $this->active * $k,
             'pagesNowUrls' => TopList::top(self::scale($this->pagesNowUrls, $k), self::TOP_PAGES),
             'pagesNowTitles' => TopList::top(self::scale($this->pagesNowTitles, $k), self::TOP_PAGES),
-            'channelsNow' => TopList::top(self::scale($this->channelsNow, $k), PHP_INT_MAX),
-            'countriesNow' => TopList::top(self::scale($this->countriesNow, $k), PHP_INT_MAX),
             'windows' => $windows,
         ];
     }

@@ -22,16 +22,15 @@ final class ActionKinds
     /**
      * @param array<int, int> $urlCounts idaction_url => hits
      * @param array<int, int> $types idaction => type, possibly only for the most frequent ids (lookup cap)
-     * @return array{pages: array<int, int>, downloads: array<int, int>, outlinks: array<int, int>, typesPartial: bool}
+     * @return array{pages: array<int, int>, downloads: array<int, int>, outlinks: array<int, int>}
      */
     public static function split(array $urlCounts, array $types): array
     {
-        $split = ['pages' => [], 'downloads' => [], 'outlinks' => [], 'typesPartial' => false];
+        $split = ['pages' => [], 'downloads' => [], 'outlinks' => []];
         foreach ($urlCounts as $id => $count) {
             if (!isset($types[$id])) {
                 // not looked up (above the lookup cap): most hits are page views
                 $split['pages'][$id] = $count;
-                $split['typesPartial'] = true;
                 continue;
             }
             switch ((int) $types[$id]) {

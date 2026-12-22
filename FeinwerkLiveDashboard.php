@@ -10,6 +10,7 @@
 namespace Piwik\Plugins\FeinwerkLiveDashboard;
 
 use Piwik\Option;
+use Piwik\Piwik;
 use Piwik\Plugins\FeinwerkLiveDashboard\Feedback\PluginFeedback;
 use Piwik\Plugins\FeinwerkLiveDashboard\Promo\PromoPlacements;
 use Piwik\Plugins\FeinwerkLiveDashboard\Snapshot\DbSnapshotStore;
@@ -24,7 +25,7 @@ class FeinwerkLiveDashboard extends \Piwik\Plugin
             'AssetManager.getStylesheetFiles' => 'getStylesheetFiles',
             'Translate.getClientSideTranslationKeys' => 'getClientSideTranslationKeys',
             'UsersManager.deleteUser' => 'deleteUserFeedback',
-            // Feinwerk promotion kit (Promo/): the banner at the top of the admin home (Peter, 2026-11-19). No context boxes
+            // Feinwerk promotion kit (Promo/): the banner at the top of the admin home. No context boxes on report pages
             // (no Widget.filterWidgets), and not Template.adminHome: that renders below Matomo's Marketplace blocks.
             'Template.beforeContent' => 'addPromoBanner',
         ];
@@ -60,13 +61,18 @@ class FeinwerkLiveDashboard extends \Piwik\Plugin
         $files[] = 'plugins/FeinwerkLiveDashboard/stylesheets/promo.css';
         $files[] = 'plugins/FeinwerkLiveDashboard/stylesheets/promocard.css';
         $files[] = 'plugins/FeinwerkLiveDashboard/stylesheets/feinwerklogo.css';
+        $files[] = 'plugins/FeinwerkLiveDashboard/stylesheets/connectorinstaller.css';
     }
 
-    /** Feinwerk promotion kit: the tip line and the banner (promo.js), the card in dashboard widgets (promocard.js). */
+    /**
+     * Feinwerk kit: the tip line and the banner (promo.js), the card in dashboard widgets (promocard.js), the button of
+     * the connector installer page (connectorinstaller.js).
+     */
     public function getJsFiles(&$files): void
     {
         $files[] = 'plugins/FeinwerkLiveDashboard/javascripts/promo.js';
         $files[] = 'plugins/FeinwerkLiveDashboard/javascripts/promocard.js';
+        $files[] = 'plugins/FeinwerkLiveDashboard/javascripts/connectorinstaller.js';
     }
 
     /**
@@ -80,12 +86,11 @@ class FeinwerkLiveDashboard extends \Piwik\Plugin
         PromoPlacements::beforeContent($out, $type, $module, $action);
     }
 
-    /** The board uses the texts of lang/en.json. */
+    /** The texts the board's front end reads, on pages that can show the board (ClientTranslations). */
     public function getClientSideTranslationKeys(&$translationKeys): void
     {
-        $translations = json_decode((string) file_get_contents(__DIR__ . '/lang/en.json'), true);
-        foreach (array_keys($translations['FeinwerkLiveDashboard'] ?? []) as $key) {
-            $translationKeys[] = 'FeinwerkLiveDashboard_' . $key;
+        foreach (ClientTranslations::keysFor(Piwik::getModule()) as $key) {
+            $translationKeys[] = $key;
         }
     }
 }

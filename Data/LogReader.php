@@ -28,6 +28,10 @@ interface LogReader
      */
     public function each(array $query, callable $row): void;
 
-    /** Seconds the reader is behind the primary for this website (0 without a separate reader). */
-    public function lagSeconds(int $idSite): int;
+    /**
+     * Seconds the reader database is behind the primary for a website's numbers (0 without a separate reader).
+     *
+     * @param int $now the time of the poll (Unix time)
+     */
+    public function lagSeconds(int $now, int $idSite): int;
 }

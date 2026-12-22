@@ -23,13 +23,20 @@ export function sharedPoller(idSite: number, view = 0): Poller {
   window.fwldPollers = window.fwldPollers || {};
   if (!window.fwldPollers[key]) {
     window.fwldPollers[key] = createPoller({
-      fetch: (since) => AjaxHelper.post<SnapshotAnswer>(
-        {
-          module: 'API', method: 'FeinwerkLiveDashboard.getSnapshot', idSite, view,
-        },
-        { since },
-        { createErrorNotification: false },
-      ),
+      fetch: (since) => {
+        // the poller gives up a request that hangs; aborting it frees the browser's connection
+        const abortController = new AbortController();
+        return {
+          answer: AjaxHelper.post<SnapshotAnswer>(
+            {
+              module: 'API', method: 'FeinwerkLiveDashboard.getSnapshot', idSite, view,
+            },
+            { since },
+            { createErrorNotification: false, abortController },
+          ),
+          abort: () => abortController.abort(),
+        };
+      },
       setTimer: (fn, ms) => window.setTimeout(fn, ms),
       clearTimer: (handle) => window.clearTimeout(handle as number),
       isHidden: () => document.visibilityState === 'hidden',
@@ -41,6 +48,14 @@ export function sharedPoller(idSite: number, view = 0): Poller {
         };
         document.addEventListener('visibilitychange', listener);
         return () => document.removeEventListener('visibilitychange', listener);
+      },
+      onConnection: (online, offline) => {
+        window.addEventListener('online', online);
+        window.addEventListener('offline', offline);
+        return () => {
+          window.removeEventListener('online', online);
+          window.removeEventListener('offline', offline);
+        };
       },
       clock: () => Date.now(),
     });

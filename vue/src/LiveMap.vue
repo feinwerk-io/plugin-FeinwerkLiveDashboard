@@ -13,6 +13,10 @@
     <header class="fwld-panel__head">
       <h4 class="fwld-panel__title">{{ title }}</h4>
       <span class="fwld-panel__window">{{ windowLabel }}</span>
+      <!-- the regions and cities come from a sample of the visits, like the lists -->
+      <span v-if="estimated" class="fwld-panel__note" :title="texts.estimatedHelp">
+        {{ texts.estimated }}
+      </span>
       <div class="fwld-panel__controls">
         <button
           v-if="country !== ''"
@@ -22,8 +26,9 @@
         >{{ texts.world }}</button>
       </div>
     </header>
-    <p v-if="country !== '' && heading" class="fwld-map__heading">{{ heading }}</p>
-    <p v-if="regionsUnknown" class="fwld-map__heading">{{ texts.noRegions }}</p>
+    <!-- no paragraphs: Matomo's own rules for them would set size, colour and distance -->
+    <div v-if="country !== '' && heading" class="fwld-map__heading">{{ heading }}</div>
+    <div v-if="regionsNote" class="fwld-map__heading">{{ regionsNote }}</div>
     <p v-if="missing" class="fwld-panel__empty">{{ texts.noMap }}</p>
     <svg
       v-else-if="shown"
@@ -74,15 +79,19 @@
         :stroke-width="label.halo"
       >{{ label.text }}</text>
     </svg>
-    <p v-if="!missing && (texts.legend || texts.hint)" class="fwld-map__legend">
+    <div v-if="legendShown" class="fwld-map__legend">
       <template v-if="countryMap">
-        <span class="fwld-map__scale" aria-hidden="true"></span>
-        <span>{{ texts.legend }}</span>
-        <span class="fwld-map__dot" aria-hidden="true"></span>
-        <span>{{ texts.legendCities }}</span>
+        <span v-if="!wholeCountry" class="fwld-map__key">
+          <span class="fwld-map__scale" aria-hidden="true"></span>
+          <span>{{ texts.legend }}</span>
+        </span>
+        <span class="fwld-map__key">
+          <span class="fwld-map__dot" aria-hidden="true"></span>
+          <span>{{ texts.legendCities }}</span>
+        </span>
       </template>
       <span v-else>{{ texts.hint }}</span>
-    </p>
+    </div>
   </section>
 </template>
 
@@ -131,9 +140,14 @@ export interface MapTexts {
   noMap?: string;
   /** the country map knows no region codes of this Matomo version (Matomo 5's FIPS maps) */
   noRegions?: string;
+  /** the visits have no region (their location says only the country) */
+  noRegion?: string;
   legend?: string;
   legendCities?: string;
   hint?: string;
+  /** "estimated" beside the title, and what it means */
+  estimated?: string;
+  estimatedHelp?: string;
 }
 
 interface Area {
@@ -184,6 +198,10 @@ export default defineComponent({
     regions: { type: Array as PropType<MapRegionRow[]>, default: () => [] },
     cities: { type: Array as PropType<MapCityRow[]>, default: () => [] },
     texts: { type: Object as PropType<MapTexts>, default: () => ({}) },
+    /** the regions and cities are projected from a sample of the visits */
+    estimated: { type: Boolean, default: false },
+    /** regions and cities were not read: what to say about it, '' when they were */
+    reduced: { type: String, default: '' },
     /** "Bayern: 6 visits" */
     visits: {
       type: Function as PropType<(label: string, count: number) => string>,
@@ -231,7 +249,7 @@ export default defineComponent({
       }
       if (this.countryMap && map === this.countryMap) {
         const counts: Record<string, number> = {};
-        this.regions.filter((r) => r.country.toLowerCase() === this.code).forEach((r) => {
+        this.knownRegions.forEach((r) => {
           const key = r.region.toUpperCase();
           counts[key] = (counts[key] || 0) + r.count;
         });
@@ -276,20 +294,34 @@ export default defineComponent({
         };
       });
     },
+    /**
+     * the open country's visits by region; those without one belong to none (an area without a code
+     * would take them all)
+     */
+    knownRegions(): MapRegionRow[] {
+      return this.regions
+        .filter((r) => r.country.toLowerCase() === this.code && r.count > 0 && r.region !== '');
+    },
     /** visits in the open country, none in a region its map knows: shade it as a whole */
     wholeCountry(): boolean {
       const map = this.countryMap;
       if (!map || this.code === '' || !this.countryRow || this.countryRow.count <= 0) {
         return false;
       }
-      const codes = new Set(this.regions
-        .filter((r) => r.country.toLowerCase() === this.code && r.count > 0)
-        .map((r) => r.region.toUpperCase()));
+      const codes = new Set(this.knownRegions.map((r) => r.region.toUpperCase()));
       return !map.regions.some((region) => codes.has(region.code.toUpperCase()));
     },
-    /** the map has regions, but none it can match (a one-area country needs no note) */
-    regionsUnknown(): boolean {
-      return this.wholeCountry && !!this.countryMap && this.countryMap.regions.length > 1;
+    /** why a map with regions shades none of them (a one-area country needs no note) */
+    regionsNote(): string {
+      if (!this.wholeCountry || !this.countryMap || this.countryMap.regions.length <= 1) {
+        return '';
+      }
+      const { noRegions, noRegion } = this.texts;
+      return this.reduced || (this.knownRegions.length ? noRegions : noRegion) || '';
+    },
+    legendShown(): boolean {
+      const { legend, hint } = this.texts;
+      return !this.missing && !!(legend || hint) && !(this.countryMap && this.reduced);
     },
     /** the box of the open country's regions: a city stored with a place outside it is left out */
     countryBox(): Box | null {

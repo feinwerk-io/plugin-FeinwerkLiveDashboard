@@ -11,7 +11,7 @@ namespace Piwik\Plugins\FeinwerkLiveDashboard\Format;
 
 /**
  * Labels in the viewer's language. Snapshots store raw keys (country codes, referrer type ids, device type ids, goal
- * ids), so every language shares one snapshot (concept 3.3).
+ * ids), so every language shares one snapshot.
  */
 interface Labeler
 {

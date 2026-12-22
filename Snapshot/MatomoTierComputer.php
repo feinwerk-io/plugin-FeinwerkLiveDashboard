@@ -13,6 +13,7 @@ use Piwik\Piwik;
 use Piwik\Plugins\FeinwerkLiveDashboard\Data\LogQueries;
 use Piwik\Plugins\FeinwerkLiveDashboard\Format\LiveLogIcons;
 use Piwik\Plugins\FeinwerkLiveDashboard\Data\LogReader;
+use Piwik\Plugins\FeinwerkLiveDashboard\Data\QueryTimeout;
 use Piwik\Plugins\FeinwerkLiveDashboard\Engine\LocalDay;
 use Piwik\Plugins\FeinwerkLiveDashboard\Engine\Sampling;
 use Piwik\Plugins\FeinwerkLiveDashboard\Engine\Schedule;
@@ -25,7 +26,7 @@ use Piwik\Plugins\FeinwerkLiveDashboard\Panels\TopList;
 use Piwik\Plugins\FeinwerkLiveDashboard\Panels\VisitAggregator;
 
 /**
- * Computes the tiers from the log tables (concept 3.4): per tier one bounded index range read per log table, aggregated
+ * Computes the tiers from the log tables: per tier one bounded index range read per log table, aggregated
  * in one PHP pass, plus batched log_action lookups for the top ids only (all ids for the type of a hit, up to a cap).
  * Before each read after the first, the budget is checked; when it ran out, the result is partial and the missing keys
  * keep their previous values.
@@ -35,6 +36,14 @@ final class MatomoTierComputer implements TierComputer
     public const TOP = 50;
     public const LIVE_LOG_ROWS = 10;
     private const LOOKUP_CHUNK = 1000;
+    /** the comparison with last week finds visits under way by their next last action: this long after the time compared */
+    private const UNDER_WAY_SECONDS = 3600;
+    /** no comparison this soon after midnight: visits of the evening that go on have no action of the new day yet */
+    private const NO_COMPARISON_SECONDS = 1800;
+    /** rows read for the visits under way; above that a sample */
+    private const UNDER_WAY_ROWS = 2000;
+    /** the window name of the lists since local midnight */
+    public const TODAY = 'today';
 
     /** @var callable fn(): bool, MarketingCampaignsReporting is active (its column log_visit.campaign_source exists) */
     private $campaignSourceAvailable;
@@ -61,27 +70,28 @@ final class MatomoTierComputer implements TierComputer
 
     private function fast(ComputeContext $ctx): TierResult
     {
-        $lag = $this->reader->lagSeconds($ctx->idSite);
+        $lag = $this->lag($ctx);
         $w = Windows::compute($ctx->now, $lag, $ctx->limits);
         $end = Windows::utc($w->end);
         $payload = ['lag' => $lag];
 
         if ($ctx->level >= 3) {
-            // counters only: index ranges without row lookups
+            // counters only: one index range without row lookups
             $payload['activeNow'] = $this->count($this->queries->countVisits($ctx->idSite, Windows::utc($w->activeFrom), $end));
-            $payload['visits5'] = $this->count($this->queries->countVisits($ctx->idSite, Windows::utc($w->fiveFrom), $end));
-            $payload['actions5'] = $this->count($this->queries->countActions($ctx->idSite, Windows::utc($w->fiveFrom), $end));
             return new TierResult($payload, $w->end, false);
         }
 
-        $count = $this->count($this->queries->countVisits($ctx->idSite, Windows::utc($w->fastFrom), $end));
+        // the visitors and pages of now: the active window alone, so the sampling factor follows the rows they use
+        $activeFrom = Windows::utc($w->activeFrom);
+        $count = $this->count($this->queries->countVisits($ctx->idSite, $activeFrom, $end));
         $k = Sampling::factor($count, Schedule::effectiveCap($ctx->limits->visitRowCap, $ctx->level));
-        $visits = new VisitAggregator(Windows::utc($w->activeFrom), ['5' => Windows::utc($w->fiveFrom)], $k, false, $ctx->limits->cityMinVisits);
-        $this->reader->each($this->queries->visitRows($ctx->idSite, Windows::utc($w->fastFrom), $end, $k, false), [$visits, 'add']);
+        $visits = new VisitAggregator($activeFrom, [], $k, false, $ctx->limits->cityMinVisits);
+        $this->reader->each($this->queries->visitRows($ctx->idSite, $activeFrom, $end, $k, false), [$visits, 'add']);
         $v = $visits->result();
-        // the live log (a visitor-level panel): only while the website's visits log is on (concept 3.10)
+        // the live log (a visitor-level panel): only while the website's visits log is on; the newest visits, also when
+        // they are over, so a quiet website shows something too (ten entries from the end of the index range)
         $newest = $ctx->visitorLogEnabled
-            ? $this->reader->rows($this->queries->newestVisits($ctx->idSite, Windows::utc($w->fastFrom), $end, self::LIVE_LOG_ROWS))
+            ? $this->reader->rows($this->queries->newestVisits($ctx->idSite, Windows::utc($w->logFrom), $end, self::LIVE_LOG_ROWS))
             : [];
         $names = $this->names(array_merge(
             array_column($v['pagesNowUrls'], 0),
@@ -118,28 +128,14 @@ final class MatomoTierComputer implements TierComputer
             ], $newest);
         }
         $payload += [
-            'activeNow' => $v['activeNow'],
-            'visits5' => $v['windows']['5']['visits'],
+            // the count of the active window is exact; only the pages viewed now come from the sampled rows
+            'activeNow' => $count,
             'pagesNow' => ['urls' => self::named($v['pagesNowUrls'], $names), 'titles' => self::named($v['pagesNowTitles'], $names)],
-            'channelsNow' => $v['channelsNow'],
-            'countriesNow' => $v['countriesNow'],
             'k' => $k,
         ];
-        $capHit = $k > 1;
 
-        if ($ctx->budget->exhausted()) {
-            return new TierResult($payload, $w->end, $capHit, true);
-        }
-        $payload['actions5'] = $this->count($this->queries->countActions($ctx->idSite, Windows::utc($w->fiveFrom), $end));
-
-        if ($ctx->budget->exhausted()) {
-            return new TierResult($payload, $w->end, $capHit, true);
-        }
-        $totals = $this->reader->rows($this->queries->conversionTotals($ctx->idSite, Windows::utc($w->fiveFrom), $end))[0] ?? [];
-        $payload['conversions5'] = (int) ($totals['conversions'] ?? 0);
-        $payload['revenue5'] = round((float) ($totals['revenue'] ?? 0), 2);
-
-        return new TierResult($payload, $w->end, $capHit);
+        // the cap hit is judged by the full cap: halved from level 1 on, it would hold the level that halves it
+        return new TierResult($payload, $w->end, $count > $ctx->limits->visitRowCap);
     }
 
     /**
@@ -148,15 +144,16 @@ final class MatomoTierComputer implements TierComputer
      */
     private function slow(ComputeContext $ctx): TierResult
     {
-        $lag = $this->reader->lagSeconds($ctx->idSite);
+        $lag = $this->lag($ctx);
         $w = Windows::compute($ctx->now, $lag, $ctx->limits);
         $from = Windows::utc($w->slowFrom);
         $end = Windows::utc($w->end);
         $froms = $w->listFroms();
         $level = $ctx->level;
 
-        $count = $this->count($this->queries->countVisits($ctx->idSite, $from, $end));
-        $k = Sampling::factor($count, Schedule::effectiveCap($ctx->limits->visitRowCap, $level));
+        // the visits of every window exactly, from the index alone; the lists above the row cap from a sample
+        $counts = $this->reader->rows($this->queries->countVisitWindows($ctx->idSite, $from, $end, $froms))[0] ?? [];
+        $k = Sampling::factor((int) ($counts['n'] ?? 0), Schedule::effectiveCap($ctx->limits->visitRowCap, $level));
         $cities = $level < 2;
         $sources = (bool) ($this->campaignSourceAvailable)();
         $visits = new VisitAggregator(
@@ -164,18 +161,23 @@ final class MatomoTierComputer implements TierComputer
         );
         $this->reader->each($this->queries->visitRows($ctx->idSite, $from, $end, $k, $cities, $sources), [$visits, 'add']);
         $v = $visits->result();
-        $keys = ['visits', 'convertedVisits', 'channels', 'campaigns', 'countries', 'devices', 'cities', 'regions'];
+        $keys = ['visits', 'channels', 'campaigns', 'countries', 'devices', 'cities', 'regions'];
         $payload = self::pivot($v['windows'], $sources ? array_merge($keys, ['campaignSources']) : $keys);
-        // the end of the minutes counted: the bars' time labels start from it (earlier while the reader is behind)
-        $payload += ['visitSparkline' => $v['visitSparkline'], 'kVisits' => $k, 'end' => $w->end];
-        $capHit = $k > 1;
+        foreach (array_keys($payload['visits']) as $window) {
+            $payload['visits'][$window] = (int) ($counts['w' . $window] ?? 0);
+        }
+        // the end of the minutes counted: the bars' time labels start from it (earlier while the reader is behind);
+        // places false: cities and regions were not read (a busy database), their empty lists mean "not read"
+        $payload += ['visitSparkline' => $v['visitSparkline'], 'kVisits' => $k, 'end' => $w->end, 'places' => $cities];
+        // judged by the full caps: halved from level 1 on, they would hold the level that halves them
+        $capHit = (int) ($counts['n'] ?? 0) > $ctx->limits->visitRowCap;
 
         if ($ctx->budget->exhausted()) {
             return new TierResult($payload, $w->end, $capHit, true);
         }
         $actionCount = $this->count($this->queries->countActions($ctx->idSite, $from, $end));
         $ka = Sampling::factor($actionCount, Schedule::effectiveCap($ctx->limits->actionRowCap, $level));
-        $capHit = $capHit || $ka > 1;
+        $capHit = $capHit || $actionCount > $ctx->limits->actionRowCap;
         $actions = new ActionAggregator($froms, $w->end, $ka, max(Windows::LIST_MINUTES));
         $this->reader->each($this->queries->actionRows($ctx->idSite, $from, $end, $ka), [$actions, 'add']);
         $payload += $this->actionPanels($actions->result(), $ctx);
@@ -217,45 +219,169 @@ final class MatomoTierComputer implements TierComputer
             'visits' => $this->count($this->queries->countVisits($ctx->idSite, Windows::utc($since), Windows::utc($ctx->now))),
         ];
         if ($ctx->budget->exhausted()) {
-            return new TierResult($payload, $ctx->now, false, true);
+            // a partial run keeps what it leaves out from the last one: that comparison was for an earlier time of day
+            return new TierResult($payload + ['visitsLastWeek' => null], $ctx->now, false, true);
         }
 
-        // hits and conversions: the settled part of the day from the last run plus the minutes since (IncrementalCount);
-        // the counting state of a measure changes only together with its value. IncrementalCount reads [a, b), the
-        // database ranges include their last second (DATETIME): so up to b - 1
-        $lag = $this->reader->lagSeconds($ctx->idSite);
-        $counted = is_array($ctx->previous['counted'] ?? null) ? $ctx->previous['counted'] : [];
-        $state = static fn (string $key): ?array => is_array($counted[$key] ?? null) ? $counted[$key] : null;
+        // the settled part of the day from the last run plus the minutes since (IncrementalCount); the counting state
+        // changes only together with its value. IncrementalCount reads [a, b), the database ranges include their last
+        // second (DATETIME): so up to b - 1
+        $lag = $this->lag($ctx);
+        $state = is_array($ctx->previous['counted']['conversions'] ?? null) ? $ctx->previous['counted']['conversions'] : null;
+        $count = function (int $a, int $b) use ($ctx): array {
+            $totals = $this->reader->rows($this->queries->conversionTotals($ctx->idSite, Windows::utc($a), Windows::utc($b - 1)))[0] ?? [];
+            return ['conversions' => (int) ($totals['conversions'] ?? 0), 'revenue' => (float) ($totals['revenue'] ?? 0)];
+        };
+        if (!self::failedLately($state, $since, $ctx->now)) {
+            try {
+                [$sums, $state] = IncrementalCount::run($count, ['conversions' => 0, 'revenue' => 0.0], $state, $since, $ctx->now, $lag);
+                $payload += ['conversions' => $sums['conversions'], 'revenue' => round($sums['revenue'], 2)];
+            } catch (QueryTimeout $e) {
+                if (IncrementalCount::isUpToDate($state, $since, $ctx->now, $lag)) {
+                    throw $e; // only the last minutes were read: the database struggles, the whole run counts as timed out
+                }
+                // too many rows for one read, since midnight or since the last time somebody watched: these totals stay
+                // out (not partial: the row is as complete as it gets), and the next try comes in an hour
+                $state = ['failed' => $ctx->now];
+            }
+        }
+        $payload['counted'] = ['conversions' => $state];
 
-        [$actions, $counted['actions']] = IncrementalCount::run(
-            fn (int $a, int $b): array => ['n' => $this->count($this->queries->countActions($ctx->idSite, Windows::utc($a), Windows::utc($b - 1)))],
-            ['n' => 0],
-            $state('actions'),
-            $since,
-            $ctx->now,
-            $lag
-        );
-        $payload['actions'] = $actions['n'];
-        $payload['counted'] = $counted;
+        // the comparison comes last and never costs another number: left out when it cannot be counted
+        $state = is_array($ctx->previous['counted']['lastWeek'] ?? null) ? $ctx->previous['counted']['lastWeek'] : null;
+        if ($ctx->level < 2 && !$ctx->budget->exhausted() && !self::failedLately($state, $since, $ctx->now)) {
+            try {
+                [$visits, $state] = $this->visitsLastWeek($ctx, $since, $lag, $state);
+                if ($visits !== null) {
+                    $payload['visitsLastWeek'] = $visits;
+                }
+            } catch (QueryTimeout $e) {
+                $state = ['failed' => $ctx->now];
+            }
+        }
+        $payload['counted']['lastWeek'] = $state;
+
+        $state = is_array($ctx->previous['counted']['lists'] ?? null) ? $ctx->previous['counted']['lists'] : null;
+        [$lists, $payload['counted']['lists']] = $this->todayLists($ctx, $since, $payload['visits'], $state);
+        return new TierResult($payload + $lists, $ctx->now, false);
+    }
+
+    /**
+     * The lists since local midnight, only while the day is small enough to read every row: at most half the rows the
+     * lists of the last minutes may read, and that only every few minutes. Never a sample: a website too large for it has
+     * the time windows and Matomo's own reports. They come last and go first: on a busy database, or when reading today
+     * was slow, the totals above stay and the lists wait.
+     *
+     * @param array|null $state the state of the last run
+     * @return array{0: array, 1: array|null} the payload keys (lists, or listsLeftOut with the reason 'tooLarge' or
+     *     'busy') and the state to keep
+     */
+    private function todayLists(ComputeContext $ctx, int $since, int $visits, ?array $state): array
+    {
+        $hitCap = intdiv($ctx->limits->actionRowCap, 2);
+        // a day only grows: known to be too large, it is not looked at again (a changed limit counts at once)
+        $tooLarge = ['day' => $since, 'cap' => $hitCap];
+        if ($visits > intdiv($ctx->limits->visitRowCap, 2) || $state == $tooLarge) {
+            return [['listsLeftOut' => 'tooLarge'], $state == $tooLarge ? $state : null];
+        }
+
+        $lists = null;
+        if (max($ctx->level, $ctx->ownLevel) === 0 && !$ctx->budget->exhausted() && !self::failedLately($state, $since, $ctx->now)) {
+            try {
+                $from = Windows::utc($since);
+                if ($this->count($this->queries->countActionsUpTo($ctx->idSite, $from, Windows::utc($ctx->now), $hitCap)) > $hitCap) {
+                    return [['listsLeftOut' => 'tooLarge'], $tooLarge];
+                }
+                $lists = $this->readTodayLists($ctx, $from);
+                $state = null;
+            } catch (QueryTimeout $e) {
+                $state = ['failed' => $ctx->now];
+            }
+        }
+        if ($lists === null && ($ctx->previous['since'] ?? null) === $since && isset($ctx->previous['lists'])) {
+            // SnapshotService stops serving them when they get too old
+            $lists = $ctx->previous['lists'];
+        }
+        return [$lists === null ? ['listsLeftOut' => 'busy'] : ['lists' => $lists], $state];
+    }
+
+    /** @return array|null the lists in the shape of the slow tier's, with one window; null when the budget ran out */
+    private function readTodayLists(ComputeContext $ctx, string $from): ?array
+    {
+        $end = Windows::utc($ctx->now);
+        $froms = [self::TODAY => $from];
+        $sources = (bool) ($this->campaignSourceAvailable)();
+        // nobody counts as active now here: the fast tier does that
+        $visits = new VisitAggregator(Windows::utc($ctx->now + 1), $froms, 1, true, $ctx->limits->cityMinVisits, null, 0, $sources);
+        $this->reader->each($this->queries->visitRows($ctx->idSite, $from, $end, 1, true, $sources), [$visits, 'add']);
+        $keys = ['channels', 'campaigns', 'countries', 'devices', 'cities', 'regions'];
+        // with a lagging reader database the lists end earlier, like those of the slow tier
+        $dataEnd = Windows::compute($ctx->now, $this->lag($ctx), $ctx->limits)->end;
+        $lists = ['end' => $dataEnd] + self::pivot($visits->result()['windows'], $sources ? [...$keys, 'campaignSources'] : $keys);
         if ($ctx->budget->exhausted()) {
-            return new TierResult($payload, $ctx->now, false, true);
+            return null;
         }
 
-        [$conversions, $counted['conversions']] = IncrementalCount::run(
-            function (int $a, int $b) use ($ctx): array {
-                $totals = $this->reader->rows($this->queries->conversionTotals($ctx->idSite, Windows::utc($a), Windows::utc($b - 1)))[0] ?? [];
-                return ['conversions' => (int) ($totals['conversions'] ?? 0), 'revenue' => (float) ($totals['revenue'] ?? 0)];
-            },
-            ['conversions' => 0, 'revenue' => 0.0],
-            $state('conversions'),
-            $since,
-            $ctx->now,
-            $lag
-        );
-        $payload['conversions'] = $conversions['conversions'];
-        $payload['revenue'] = round($conversions['revenue'], 2);
-        $payload['counted'] = $counted;
-        return new TierResult($payload, $ctx->now, false);
+        $actions = new ActionAggregator($froms, $ctx->now, 1, 0);
+        $this->reader->each($this->queries->actionRows($ctx->idSite, $from, $end, 1), [$actions, 'add']);
+        // the lists only: the board shows no number of hits for today
+        $lists += array_diff_key($this->actionPanels($actions->result(), $ctx), ['actions' => 0, 'pageviews' => 0, 'sparkline' => 0]);
+        if ($ctx->budget->exhausted()) {
+            return null;
+        }
+
+        $conversions = new ConversionAggregator($froms);
+        foreach ($this->reader->rows($this->queries->conversionsByGoal($ctx->idSite, $from, $end)) as $row) {
+            $conversions->addGroup($row + ['w' => self::TODAY]);
+        }
+        return $lists + self::pivot($conversions->result(), ['orders', 'orderRevenue', 'goals']);
+    }
+
+    /**
+     * What today's count of visits was a week ago at the same time of day. A visit counts from its last action, so the
+     * visits that were under way at that time have to be added: today's count has them, but the rows of last week carry
+     * their later last action by now, and without them today would always look a little better than it is. Right after
+     * midnight that would also add visits of the evening before, which today's count does not have yet: no comparison in
+     * the first half hour (after 30 minutes without an action Matomo starts a new visit).
+     *
+     * Visits of a week ago do not move any more: the count goes on from the last run and never starts at midnight again.
+     *
+     * @param array|null $state the state of the last run
+     * @return array{0: int|null, 1: array|null} the visits, null in the first half hour of the day and when the raw data
+     *     does not hold that whole day (a new website, or old raw data is deleted), and the state to keep
+     */
+    private function visitsLastWeek(ComputeContext $ctx, int $dayStart, int $lag, ?array $state): array
+    {
+        $day = LocalDay::weekBefore($dayStart, $ctx->timezone);
+        // with a lagging reader database today's count ends earlier too
+        $time = LocalDay::weekBefore(max($dayStart, $ctx->now - $lag), $ctx->timezone);
+        if ($time - $day < self::NO_COMPARISON_SECONDS) {
+            return [null, null];
+        }
+        if (($state['day'] ?? null) !== $day || ($state['until'] ?? 0) > $time) {
+            $whole = $this->reader->scalar($this->queries->visitBefore($ctx->idSite, Windows::utc($day))) !== null;
+            $state = ['day' => $day, 'whole' => $whole, 'until' => $day - 1, 'visits' => 0];
+        }
+        if (!$state['whole']) {
+            return [null, $state];
+        }
+        if ($time > $state['until']) {
+            $state['visits'] += $this->count($this->queries->countVisits($ctx->idSite, Windows::utc($state['until'] + 1), Windows::utc($time)));
+            $state['until'] = $time;
+        }
+
+        $range = [$ctx->idSite, Windows::utc($time + 1), Windows::utc($time + self::UNDER_WAY_SECONDS)];
+        $rows = $this->count($this->queries->countVisits(...$range));
+        $k = Sampling::factor($rows, self::UNDER_WAY_ROWS);
+        $underWay = $rows === 0 ? 0 : $k * $this->count($this->queries->countVisitsUnderWay(...[...$range, Windows::utc($time), $k]));
+        return [$state['visits'] + $underWay, $state];
+    }
+
+    /** A count that ran into the time limit on this day less than an hour ago: not tried again yet. */
+    private static function failedLately(?array $state, int $dayStart, int $now): bool
+    {
+        $failed = (int) ($state['failed'] ?? 0);
+        return $failed >= $dayStart && $now - $failed < IncrementalCount::RECOUNT_SECONDS;
     }
 
     /**
@@ -273,11 +399,9 @@ final class MatomoTierComputer implements TierComputer
 
         $lists = [];
         $counts = ['actions' => [], 'pageviews' => []];
-        $typesPartial = false;
         foreach ($a['windows'] as $window => $maps) {
             $window = (string) $window;
             $split = ActionKinds::split($maps['urls'], $types);
-            $typesPartial = $typesPartial || $split['typesPartial'];
             $counts['actions'][$window] = $maps['actions'];
             $counts['pageviews'][$window] = array_sum($split['pages']);
             $lists['topPages'][$window] = TopList::top($split['pages'], self::TOP);
@@ -302,7 +426,7 @@ final class MatomoTierComputer implements TierComputer
             }
         }
 
-        return $counts + $lists + ['sparkline' => $a['sparkline'], 'typesPartial' => $typesPartial];
+        return $counts + $lists + ['sparkline' => $a['sparkline']];
     }
 
     /** @return array<int, int> idaction => type; stops early when the budget runs out (ids then count as pages) */
@@ -352,5 +476,11 @@ final class MatomoTierComputer implements TierComputer
     private function count(array $query): int
     {
         return (int) ($this->reader->scalar($query) ?? 0);
+    }
+
+    /** The reader lag of the poll: measured by the first tier that needs it, then shared. */
+    private function lag(ComputeContext $ctx): int
+    {
+        return $ctx->lag->seconds(fn (): int => $this->reader->lagSeconds($ctx->now, $ctx->idSite));
     }
 }

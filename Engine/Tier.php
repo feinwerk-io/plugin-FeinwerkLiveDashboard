@@ -10,8 +10,8 @@
 namespace Piwik\Plugins\FeinwerkLiveDashboard\Engine;
 
 /**
- * The three refresh tiers of a snapshot (concept 3.4): fast (counters, pages viewed now), slow (30 minute lists),
- * today (counters since local midnight). Each tier is its own snapshot row and its own lock.
+ * The three refresh tiers of a snapshot: fast (counters, pages viewed now), slow (the lists of the last
+ * minutes), today (counters since local midnight, and the lists of a day small enough to read). Each tier is its own snapshot row and its own lock.
  */
 enum Tier: string
 {

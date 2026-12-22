@@ -3,11 +3,15 @@
      id-site="{{ idSite|e('html_attr') }}"
      site-name="{{ siteName|e('html_attr') }}"
      currency-symbol="{{ currencySymbol|e('html_attr') }}"
+     time-zone="{{ timeZone|e('html_attr') }}"
      active-minutes="{{ activeMinutes|e('html_attr') }}"
      city-min-visits="{{ cityMinVisits|e('html_attr') }}"
      variant="{{ variant|e('html_attr') }}"
      {% if techInfo %}tech-info="1"{% endif %}
+     {% if proHint %}pro-hint="1"{% endif %}
+     {% if trackingCodeUrl %}tracking-code-url="{{ trackingCodeUrl|e('html_attr') }}"{% endif %}
      world-map="{{ worldMap|e('html_attr') }}"
+     {% if reportPages %}report-pages="{{ reportPages|json_encode|e('html_attr') }}"{% endif %}
      {% if feedback %}feedback="{{ feedback|json_encode|e('html_attr') }}"{% endif %}></div>
 {# Feinwerk promotion kit (Widgets/GetLiveBoard::promotion()): the tip line under the board's own page, after its
    feedback row; the card in a dashboard widget. Both only for admins and super users, never in a Widgetize embed. #}

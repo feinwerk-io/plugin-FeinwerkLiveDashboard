@@ -30,7 +30,7 @@ final class LimitsProvider
         'type_lookup_cap' => ['typeLookupCap', 1, 1000000],
     ];
 
-    /** Matomo's own "visitors in real time" minutes, the same "active now" as its widget (concept 2.2) */
+    /** Matomo's own "visitors in real time" minutes, the same "active now" as its widget */
     private const ACTIVE_MINUTES_KEY = 'live_widget_visitor_count_last_minutes';
 
     public static function fromArrays(array $section, array $general): Limits

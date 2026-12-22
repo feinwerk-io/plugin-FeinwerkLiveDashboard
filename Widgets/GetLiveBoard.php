@@ -15,7 +15,9 @@ use Piwik\Piwik;
 use Piwik\Plugin\Manager as PluginManager;
 use Piwik\Plugins\FeinwerkLiveDashboard\Feedback\PluginFeedback;
 use Piwik\Plugins\FeinwerkLiveDashboard\Engine\LimitsProvider;
+use Piwik\Plugins\FeinwerkLiveDashboard\Format\ReportPages;
 use Piwik\Plugins\FeinwerkLiveDashboard\Format\WorldMapFile;
+use Piwik\Plugins\FeinwerkLiveDashboard\Promo\LiveTip;
 use Piwik\Plugins\FeinwerkLiveDashboard\Promo\PromoCard;
 use Piwik\Plugins\FeinwerkLiveDashboard\SystemSettings;
 use Piwik\Plugins\FeinwerkLiveDashboard\Promo\PromoLine;
@@ -65,19 +67,52 @@ class GetLiveBoard extends Widget
             // stored HTML-escaped like every name typed in Matomo; the board renders text
             'siteName' => Common::unsanitizeInputValue(Site::getNameFor($idSite)),
             'currencySymbol' => Site::getCurrencySymbolFor($idSite),
+            // times on the board in the website's zone, like the day "Visits today" counts (a name or "UTC+5.5")
+            'timeZone' => (string) Site::getTimezoneFor($idSite),
             'activeMinutes' => LimitsProvider::get()->activeMinutes,
             'cityMinVisits' => LimitsProvider::get()->cityMinVisits,
             'variant' => static::VARIANT,
             'techInfo' => SystemSettings::techInfoShown(),
             'worldMap' => WorldMapFile::url(PIWIK_INCLUDE_PATH),
+            'reportPages' => ReportPages::forSite($idSite),
             'feedback' => static::VARIANT === 'full' ? self::feedback() : null,
             'promo' => $promotion[PromoCard::LINE],
             'promoCard' => $promotion[PromoCard::CARD],
+            'proHint' => self::proHint(),
+            'trackingCodeUrl' => static::VARIANT === 'full' ? self::trackingCodeUrl($idSite) : '',
         ]);
     }
 
+    /** For admins of the website the way to its tracking code, when nobody comes; '' for others and in embeds. */
+    private static function trackingCodeUrl(int $idSite): string
+    {
+        if (
+            PromoLine::isEmbedded(Piwik::getModule(), Common::getRequestVar('disableLink', 0, 'int'))
+            || !Piwik::isUserHasAdminAccess($idSite)
+        ) {
+            return '';
+        }
+
+        return 'index.php?module=CoreAdminHome&action=trackingCodeGenerator&idSite=' . $idSite . '&period=day&date=today';
+    }
+
     /**
-     * The Feinwerk promotion kit (docs/promotions.md; Peter, 2026-11-19): the tip line under the feedback row of the
+     * With a segment chosen the board says that it shows all
+     * visits, and to admins and super users that live views with segments come with Live Dashboard Pro. Promotion
+     * rules: only for them, with every off switch (PromoLine::shownToCurrentUser()), never in a Widgetize embed.
+     */
+    private static function proHint(): bool
+    {
+        try {
+            return !PromoLine::isEmbedded(Piwik::getModule(), Common::getRequestVar('disableLink', 0, 'int'))
+                && PromoLine::shownToCurrentUser();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * The Feinwerk promotions: the tip line under the feedback row of the
      * board's own page, the card in a dashboard widget (PromoCard::placeFor()), both with the message of the day of the
      * tip line rotation. Only for admins and super users, with every off switch (PromoLine::current()), never in a
      * Widgetize embed. A failing promotion never breaks the board.
@@ -99,11 +134,23 @@ class GetLiveBoard extends Widget
             }
 
             return $place === PromoCard::LINE
-                ? [PromoCard::LINE => $line, PromoCard::CARD => null]
+                ? [PromoCard::LINE => self::liveTip($line), PromoCard::CARD => null]
                 : [PromoCard::LINE => null, PromoCard::CARD => PromoCard::fromLine($line, Piwik::translate('FeinwerkLiveDashboard_PromoCardMore'))];
         } catch (\Throwable $e) {
             return $none;
         }
+    }
+
+    /** On the board's own page the tip on Sentinel first (LiveTip). */
+    private static function liveTip(array $line): ?array
+    {
+        return LiveTip::prefer(
+            $line,
+            [PromoLine::class, 'isInstalled'],
+            [Piwik::class, 'translate'],
+            PromoLine::language(),
+            PromoLine::demo()
+        );
     }
 
     /**
@@ -113,7 +160,13 @@ class GetLiveBoard extends Widget
     private static function feedback(): ?array
     {
         try {
-            if (Common::getRequestVar('module', '', 'string') === 'Widgetize') {
+            // only on the board's own page: not in an embed, not on a dashboard (Matomo requests every dashboard widget
+            // with widget=1), and not for anonymous viewers, who cannot vote
+            if (
+                PromoLine::isEmbedded(Piwik::getModule(), Common::getRequestVar('disableLink', 0, 'int'))
+                || Common::getRequestVar('widget', 0, 'int') === 1
+                || Piwik::isUserIsAnonymous()
+            ) {
                 return null;
             }
             return [

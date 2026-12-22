@@ -10,7 +10,7 @@
 namespace Piwik\Plugins\FeinwerkLiveDashboard\Format;
 
 /**
- * The fixed icon column of the live log (Peter, 2026-11-18): one place per kind of icon, so nothing moves when rows
+ * The fixed icon column of the live log: one place per kind of icon, so nothing moves when rows
  * change, with Matomo's own images. Other plugins add places and flags through two events:
  *
  * - FeinwerkLiveDashboard.getLiveLogIcons (array &$icons, int $idSite): append ['key', 'src', 'label'] (key a-z, 0-9

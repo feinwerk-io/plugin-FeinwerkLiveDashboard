@@ -10,15 +10,14 @@
 namespace Piwik\Plugins\FeinwerkLiveDashboard\Panels;
 
 /**
- * Conversions per list window: per goal, ecommerce orders (idgoal 0) and revenue. Abandoned carts (idgoal -1) are no
- * conversions. Conversions are few, so they are never sampled.
+ * Conversions per list window, from the groups the database counted per goal and window: per goal, ecommerce orders
+ * (idgoal 0) and revenue. Abandoned carts (idgoal -1) are no conversions. Conversions are few, so they are never sampled.
  */
 final class ConversionAggregator
 {
     public const ORDER = 0;
 
-    /** @var array<string, string> window => from, smallest window first */
-    private array $windows = [];
+    /** @var array<string, array> window => counts of the conversions only this window (not a smaller one) holds */
     private array $buckets = [];
 
     /**
@@ -26,25 +25,9 @@ final class ConversionAggregator
      */
     public function __construct(array $windows)
     {
-        arsort($windows, SORT_STRING);
-        foreach ($windows as $name => $from) {
-            $this->windows[(string) $name] = (string) $from;
+        arsort($windows, SORT_STRING); // latest start = smallest window first: result() adds them up in this order
+        foreach (array_keys($windows) as $name) {
             $this->buckets[(string) $name] = self::empty();
-        }
-    }
-
-    public function add(array $row): void
-    {
-        $idGoal = (int) $row['idgoal'];
-        if ($idGoal < 0) {
-            return;
-        }
-        $time = (string) ($row['server_time'] ?? '');
-        foreach ($this->windows as $name => $from) {
-            if ($time >= $from) {
-                self::count($this->buckets[$name], $idGoal, (float) ($row['revenue'] ?? 0));
-                return;
-            }
         }
     }
 

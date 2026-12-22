@@ -7,20 +7,36 @@
 import { SnapshotAnswer } from './types';
 
 /**
- * One poller per website and live view, shared by every board and widget on the page (concept 2.5
- * and 3.9): it asks when the server says (nextPollSeconds), sends the version of its last answer so
- * an unchanged snapshot comes back as "not modified", pauses while the page is hidden and backs off
- * after errors (10 s, doubling, at most 5 minutes). Everything that touches the browser comes in
- * through PollerDeps, so the logic is tested without one.
+ * One poller per website and live view, shared by every board and widget on the page: it asks when
+ * the server says (nextPollSeconds), sends the version of its last answer so an unchanged snapshot
+ * comes back as "not modified", pauses while the page is hidden and backs off after errors (10 s,
+ * doubling, at most 5 minutes). A request without an answer after a minute is given up and counts
+ * as an error: Matomo's AjaxHelper never settles its promise when the browser cancels a request or
+ * the connection drops (status 0), and the board would wait for it forever. Everything that touches
+ * the browser comes in through PollerDeps, so the logic is tested without one.
  */
+
+/** A request for the snapshot that the poller can give up. */
+export interface SnapshotRequest {
+  answer: Promise<SnapshotAnswer>;
+  /** cancels the request in the browser; its promise may then never settle */
+  abort(): void;
+}
+
 export interface PollerDeps {
-  fetch(since: string): Promise<SnapshotAnswer>;
+  /** asks for the snapshot; since: the version of the last answer, '' for a full one */
+  fetch(since: string): SnapshotRequest;
   setTimer(fn: () => void, ms: number): unknown;
   clearTimer(handle: unknown): void;
   isHidden(): boolean;
   /** registers a listener for "the page became visible"; returns its remover */
   onVisible(fn: () => void): () => void;
-  /** milliseconds, for receivedAt */
+  /**
+   * registers listeners for "the browser is online again" and "the browser went offline";
+   * returns their remover
+   */
+  onConnection(online: () => void, offline: () => void): () => void;
+  /** milliseconds, for nextAt */
   clock(): number;
 }
 
@@ -28,8 +44,6 @@ export interface PollerState {
   data: SnapshotAnswer | null;
   error: boolean;
   loading: boolean;
-  /** clock() of the last answer, 0 before the first */
-  receivedAt: number;
   /** clock() when the next request is due, 0 when none is scheduled */
   nextAt: number;
 }
@@ -42,17 +56,29 @@ export interface Poller {
 
 export const FIRST_BACKOFF_MS = 10000;
 export const MAX_BACKOFF_MS = 300000;
+/** how long a request may stay open before the poller gives it up */
+export const REQUEST_TIMEOUT_MS = 60000;
+/** the wait when an answer names no usable interval: never 0, that would ask again at once */
+const DEFAULT_POLL_SECONDS = 10;
+
+function initialState(): PollerState {
+  return {
+    data: null, error: false, loading: false, nextAt: 0,
+  };
+}
 
 export function createPoller(deps: PollerDeps): Poller {
   const listeners = new Set<(state: PollerState) => void>();
-  let state: PollerState = {
-    data: null, error: false, loading: false, receivedAt: 0, nextAt: 0,
-  };
+  let state = initialState();
   let timer: unknown = null;
   let inFlight = false;
   let failures = 0;
-  let generation = 0;
+  // the number of the current request; raising it makes every older answer count as stale
+  let request = 0;
+  let pending: SnapshotRequest | null = null;
+  let watchdog: unknown = null;
   let removeVisible: (() => void) | null = null;
+  let removeConnection: (() => void) | null = null;
   let waitingForVisible = false;
 
   function emit(next: Partial<PollerState>) {
@@ -67,6 +93,41 @@ export function createPoller(deps: PollerDeps): Poller {
     }
   }
 
+  function schedule(ms: number) {
+    clearTimer();
+    timer = deps.setTimer(() => {
+      timer = null;
+      // eslint-disable-next-line no-use-before-define
+      poll();
+    }, ms);
+  }
+
+  /** the current request is over: answered, failed or given up */
+  function settle() {
+    inFlight = false;
+    pending = null;
+    if (watchdog !== null) {
+      deps.clearTimer(watchdog);
+      watchdog = null;
+    }
+  }
+
+  /** forgets the open request (Matomo never settles one that failed with status 0) */
+  function giveUp() {
+    request += 1;
+    if (pending) {
+      pending.abort();
+    }
+    settle();
+  }
+
+  function failed() {
+    failures += 1;
+    const wait = Math.min(MAX_BACKOFF_MS, FIRST_BACKOFF_MS * 2 ** (failures - 1));
+    schedule(wait);
+    emit({ error: true, loading: false, nextAt: deps.clock() + wait });
+  }
+
   function poll() {
     if (inFlight || listeners.size === 0) {
       return;
@@ -77,63 +138,91 @@ export function createPoller(deps: PollerDeps): Poller {
     }
     clearTimer();
     inFlight = true;
-    const mine = generation;
-    emit({ loading: true });
-    deps.fetch(state.data?.version ?? '').then((answer) => {
-      if (mine !== generation) {
+    request += 1;
+    const mine = request;
+    const sent = deps.fetch(state.data?.version ?? '');
+    pending = sent;
+    watchdog = deps.setTimer(() => {
+      watchdog = null;
+      if (mine === request && inFlight) {
+        request += 1;
+        sent.abort();
+        settle();
+        failed();
+      }
+    }, REQUEST_TIMEOUT_MS);
+    sent.answer.then((answer) => {
+      if (mine !== request) {
         return;
       }
-      inFlight = false;
+      settle();
       failures = 0;
       const data = answer.notModified && state.data
         ? { ...answer, payload: state.data.payload }
         : answer;
-      const wait = Math.max(1, answer.nextPollSeconds) * 1000;
-      // eslint-disable-next-line no-use-before-define
+      const seconds = Number.isFinite(answer.nextPollSeconds)
+        ? answer.nextPollSeconds
+        : DEFAULT_POLL_SECONDS;
+      const wait = Math.max(1, seconds) * 1000;
       schedule(wait);
       emit({
-        data, error: false, loading: false, receivedAt: deps.clock(), nextAt: deps.clock() + wait,
+        data, error: false, loading: false, nextAt: deps.clock() + wait,
       });
     }, () => {
-      if (mine !== generation) {
+      if (mine !== request) {
         return;
       }
-      inFlight = false;
-      failures += 1;
-      const wait = Math.min(MAX_BACKOFF_MS, FIRST_BACKOFF_MS * 2 ** (failures - 1));
-      // eslint-disable-next-line no-use-before-define
-      schedule(wait);
-      emit({ error: true, loading: false, nextAt: deps.clock() + wait });
+      settle();
+      failed();
     });
-  }
-
-  function schedule(ms: number) {
-    clearTimer();
-    timer = deps.setTimer(() => {
-      timer = null;
-      poll();
-    }, ms);
+    // told last: a listener that leaves here stops a poller whose request and guard are already
+    // set; a retry after an error has no next try time while it runs
+    emit({ loading: true, nextAt: 0 });
   }
 
   function start() {
-    generation += 1;
     removeVisible = deps.onVisible(() => {
       if (waitingForVisible) {
         waitingForVisible = false;
         poll();
       }
     });
+    removeConnection = deps.onConnection(() => {
+      // back online: ask at once instead of waiting for the guard or the backoff
+      if (inFlight) {
+        giveUp();
+      }
+      clearTimer();
+      poll();
+    }, () => {
+      // offline: an open request will never answer; say so now
+      if (inFlight) {
+        giveUp();
+      }
+      clearTimer();
+      failed();
+    });
     poll();
   }
 
+  /**
+   * The last listener left: cancel the open request and forget everything. A board that comes back
+   * later (Matomo's page changes keep this poller in window.fwldPollers) waits for fresh numbers
+   * instead of showing old ones as live, and starts without the old backoff.
+   */
   function stop() {
-    generation += 1;
+    giveUp();
     clearTimer();
-    inFlight = false;
     waitingForVisible = false;
+    failures = 0;
+    state = initialState();
     if (removeVisible) {
       removeVisible();
       removeVisible = null;
+    }
+    if (removeConnection) {
+      removeConnection();
+      removeConnection = null;
     }
   }
 
@@ -152,6 +241,10 @@ export function createPoller(deps: PollerDeps): Poller {
       };
     },
     refresh() {
+      // after an error a request still open is a hung retry: Retry gives it up and asks again
+      if (inFlight && state.error) {
+        giveUp();
+      }
       if (!inFlight) {
         poll();
       }

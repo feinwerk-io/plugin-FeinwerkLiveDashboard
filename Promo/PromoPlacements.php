@@ -17,7 +17,7 @@ use Piwik\Widget\WidgetConfig;
 use Piwik\Widget\WidgetsList;
 
 /**
- * The free placements of the Feinwerk promotion kit (docs/promo-kit.md, house rule docs/promotions.md): one banner at
+ * The free placements of the Feinwerk promotion kit: one banner at
  * the top of Matomo's admin home (event Template.beforeContent) and one context box at the end of matching Matomo report
  * pages (event Widget.filterWidgets adds a widget that the controller action promoBox renders). Paid plugins have neither.
  *
@@ -25,9 +25,10 @@ use Piwik\Widget\WidgetsList;
  * it in Matomo's transient cache (key fwpromo.claimed.<placement>, value: the plugin name), the others leave it empty.
  * A box is only added to a page that already has widgets, so it never creates a page of its own.
  *
- * Live Dashboard uses only the banner (Peter, 2026-11-19: tip line, dashboard card and the admin-home banner, no context
- * boxes on report pages): FeinwerkLiveDashboard.php registers Template.beforeContent and neither Widget.filterWidgets
- * nor a promoBox action, so addBoxes() and box() stay unused. They are kept so this file stays equal to the kit.
+ * Live Dashboard uses only the banner of these (its other places are the tip line under the board and the card in its
+ * dashboard widgets; no context boxes on Matomo's report pages): FeinwerkLiveDashboard.php registers
+ * Template.beforeContent and neither Widget.filterWidgets nor a promoBox action, so addBoxes() and box() stay unused.
+ * They are kept so this file stays equal to the kit.
  */
 final class PromoPlacements
 {
@@ -55,13 +56,14 @@ final class PromoPlacements
      * exists only for websites with ecommerce, so its condition holds there.
      *
      * @param callable(string): bool $isInstalled
+     * @param string $campaignsStage the campaigns tip's step (PromoLine::campaigns()): none leaves it out
      */
-    public static function messageFor(string $placement, callable $isInstalled): ?string
+    public static function messageFor(string $placement, callable $isInstalled, string $campaignsStage = PromoLine::CAMPAIGNS_PLATFORM): ?string
     {
         if ($placement === 'line') {
             return null; // the tip line is no box: tip-line-only messages (connector) never fill one
         }
-        foreach (PromoLine::candidates($isInstalled, true, PromoLine::demo()) as $id) {
+        foreach (PromoLine::candidates($isInstalled, true, PromoLine::demo(), false, $campaignsStage) as $id) {
             if ((PromoLine::MESSAGES[$id]['placement'] ?? null) === $placement) {
                 return $id;
             }
@@ -89,9 +91,7 @@ final class PromoPlacements
     }
 
     /**
-     * Template.beforeContent: the banner at the top of Matomo's admin home, above Matomo's Marketplace blocks (Peter,
-     * 2026-11-13: "Banner auf der Admin-Startseite nach oben"; Template.adminHome renders below them, about 2,500 px
-     * down, where nobody saw it). Other admin pages and the dashboard layout get nothing. The event exists from Matomo
+     * Template.beforeContent: the banner at the top of Matomo's admin home, above Matomo's Marketplace blocks. Other admin pages and the dashboard layout get nothing. The event exists from Matomo
      * 5.0.0 to 6.x; Matomo's Twig function postEvent passes the HTML first, then type, module and action.
      *
      * @param string        $out    the HTML of the event, appended to
@@ -147,11 +147,12 @@ final class PromoPlacements
                 return;
             }
             $pages = self::pagesWithWidgets($list->getWidgetConfigs());
+            $campaignsStage = PromoLine::campaigns(Common::getRequestVar('idSite', 0, 'int'))['stage'];
             foreach (self::PAGES as $placement => $page) {
                 if (!isset($pages[$page[0] . '/' . $page[1]])) {
                     continue;
                 }
-                $id = self::messageFor($placement, [PromoLine::class, 'isInstalled']);
+                $id = self::messageFor($placement, [PromoLine::class, 'isInstalled'], $campaignsStage);
                 if ($id === null || !self::claim($placement)) {
                     continue;
                 }
@@ -223,8 +224,12 @@ final class PromoPlacements
             if (!$demo && $product !== null && PromoLine::isInstalled($product)) {
                 return '';
             }
+            $campaigns = $id === PromoLine::CAMPAIGNS_MESSAGE ? PromoLine::campaigns(Common::getRequestVar('idSite', 0, 'int')) : null;
+            if ($campaigns !== null && $campaigns['stage'] === PromoLine::CAMPAIGNS_NONE) {
+                return '';
+            }
 
-            return self::render(PromoLine::variables($id, PromoLine::language(), [Piwik::class, 'translate'], $placement, $demo));
+            return self::render(PromoLine::variables($id, PromoLine::language(), [Piwik::class, 'translate'], $placement, $demo, null, $campaigns));
         } catch (\Throwable $e) {
             return '';
         }

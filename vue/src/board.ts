@@ -6,11 +6,11 @@
  */
 import { PollerState } from './poller';
 import {
-  ByWindow, ListWindow, Row, SnapshotAnswer,
+  ByWindow, ListWindow, Row, SlowPayload, SnapshotAnswer, TodayPayload, Translate,
 } from './types';
 
 export type PageLabel = 'url' | 'title';
-export const LIST_WINDOWS: ListWindow[] = ['3', '10', '30', '60'];
+export const LIST_WINDOWS: ListWindow[] = ['3', '10', '30', '60', 'today'];
 
 /** The value of a list window, or the fallback while that window has none yet. */
 export function inWindow<T>(map: ByWindow<T> | undefined, window: ListWindow, fallback: T): T {
@@ -18,10 +18,30 @@ export function inWindow<T>(map: ByWindow<T> | undefined, window: ListWindow, fa
   return value === undefined ? fallback : value;
 }
 
-/** The minutes the sparkline shows: the chosen window, but at least the last 30 minutes. */
+/**
+ * The minutes the bars show: the chosen window, but at least the last 30 minutes; with "today" the
+ * last hour, the most there is.
+ */
+export function sparkMinutes(window: ListWindow): number {
+  return window === 'today' ? 60 : Math.max(30, Number(window));
+}
+
 export function sparkFor(values: number[], window: ListWindow): number[] {
-  const minutes = Math.max(30, Number(window));
-  return values.slice(Math.max(0, values.length - minutes));
+  return values.slice(Math.max(0, values.length - sparkMinutes(window)));
+}
+
+/**
+ * The window the board shows for the viewer's choice: "today" only while the answer has its lists
+ * (not on large websites, not while the database is busy), else the longest one in minutes. The
+ * choice itself stays: it counts again on the next website that has them.
+ */
+export function windowShown(data: SnapshotAnswer | null, chosen: ListWindow): ListWindow {
+  return chosen === 'today' && data && !data.payload.today?.lists ? '60' : chosen;
+}
+
+/** The lists of a window: those of the last minutes, or those since midnight. */
+export function listsOf(data: SnapshotAnswer | null, window: ListWindow): SlowPayload {
+  return (window === 'today' ? data?.payload.today?.lists : data?.payload.slow) || {};
 }
 
 export function pagesNow(data: SnapshotAnswer | null, label: PageLabel): Row[] {
@@ -37,8 +57,28 @@ export function topPages(
   label: PageLabel,
   window: ListWindow,
 ): Row[] {
-  const slow = data?.payload.slow;
-  return inWindow(label === 'title' ? slow?.topTitles : slow?.topPages, window, []);
+  const lists = listsOf(data, window);
+  return inWindow(label === 'title' ? lists.topTitles : lists.topPages, window, []);
+}
+
+export type Tier = 'fast' | 'slow' | 'today';
+
+/**
+ * Whether the board has no numbers of a tier: before the first answer, or while an answer leaves
+ * the tier out (not computed yet, or today's counts belong to another day of the website). Its
+ * panels show placeholders then, never false zeros.
+ */
+export function tierMissing(data: SnapshotAnswer | null, tier: Tier): boolean {
+  const age = data?.ages[tier];
+  return age === null || age === undefined;
+}
+
+/**
+ * When the newest numbers of an answer were counted (Unix time): an answer can carry numbers that
+ * are older than itself. 0 before the first answer.
+ */
+export function dataTime(data: SnapshotAnswer | null): number {
+  return data ? data.generatedAt - (data.ages.fast ?? data.ages.slow ?? 0) : 0;
 }
 
 export interface BoardStatus {
@@ -51,7 +91,8 @@ export interface BoardStatus {
  * is reduced.
  */
 export function boardStatus(state: PollerState): BoardStatus {
-  const reduced = (state.data?.level ?? 0) > 0;
+  // level 1 only samples from fewer rows, and what is estimated says so itself
+  const reduced = (state.data?.level ?? 0) >= 2;
   if (state.error) {
     return { kind: 'offline', reduced };
   }
@@ -84,20 +125,7 @@ export function bars(values: number[], top?: number): Bar[] {
 }
 
 /**
- * Seconds since a visit's last action: the server's time of the answer plus the browser time since
- * it arrived.
- */
-export function visitAge(
-  visitTime: number,
-  generatedAt: number,
-  receivedAtMs: number,
-  nowMs: number,
-): number {
-  return Math.max(0, Math.floor(generatedAt + (nowMs - receivedAtMs) / 1000 - visitTime));
-}
-
-/**
- * Columns of the live log in the panel grid: at most 3 (Peter, 2026-11-18), never more than the
+ * Columns of the live log in the panel grid: at most 3, never more than the
  * grid has.
  */
 export function logSpan(gridColumns: number): number {
@@ -112,10 +140,77 @@ export function mapSpan(gridColumns: number): number {
   return gridColumns >= 3 ? Math.min(3, gridColumns - 1) : Math.max(1, gridColumns);
 }
 
-/** The number of columns of a CSS grid from its computed grid-template-columns ("320px ..."). */
-export function gridColumnCount(template: string): number {
-  const parts = template.trim().split(/\s+/).filter((part) => /^[\d.]+px$/.test(part));
-  return Math.max(1, parts.length);
+/** The smallest panel width of the board's grid (board.less .fwld-grid: minmax(280px, 1fr)). */
+export const GRID_MIN_COLUMN = 280;
+
+/**
+ * The columns of the board's grid from its width and gap, as repeat(auto-fit, ...) lays them out.
+ * Not from the computed grid-template-columns: that also lists the implicit columns of a spanning
+ * panel, so a span measured once kept itself alive (three columns at 390 px).
+ */
+export function gridColumnsFor(width: number, gap: number, minColumn = GRID_MIN_COLUMN): number {
+  const w = Number.isFinite(width) ? width : 0;
+  const g = Number.isFinite(gap) ? gap : 0;
+  return Math.max(1, Math.floor((w + g) / (minColumn + g)));
+}
+
+/** The narrowest key number cell of the band, and the gap between cells (board.less .fwld-kpis). */
+export const KPI_CELL_MIN = 120;
+export const KPI_GAP = 16;
+/** between two groups side by side: the gap, the dividing line and the room after it */
+export const KPI_GROUP_SPACE = 33;
+
+export interface BandLayout {
+  /** the groups side by side in one row */
+  oneRow: boolean;
+  /** the grid columns of each group */
+  columns: number[];
+}
+
+/**
+ * The visits of last week from which on a percentage says something; more where Matomo rounds every
+ * count to tens.
+ */
+const COMPARABLE_VISITS = 20;
+const COMPARABLE_ROUNDED_VISITS = 200;
+
+/**
+ * Today's visits against the same weekday last week up to the same time, in whole percent; null
+ * without that number, or when so few visits came that a handful of them would make the percentage.
+ */
+export function weekChange(today: TodayPayload, rounded: boolean): number | null {
+  const { visits, visitsLastWeek } = today;
+  const least = rounded ? COMPARABLE_ROUNDED_VISITS : COMPARABLE_VISITS;
+  const before = visitsLastWeek ?? 0;
+  if (visits === undefined || before < least) {
+    return null;
+  }
+  // + 0: a tiny loss rounds to 0, not to -0
+  return Math.round((visits / before - 1) * 100) + 0;
+}
+
+/**
+ * The key numbers band from its width and the cells of each group: all groups in one row while
+ * every cell keeps its width, so the columns follow the cells (4 + 2, never 5 + 1). Else each group
+ * takes a row of its own, all of them on the same columns so the cells line up: as many as the
+ * largest group has where they fit, else two (phones), else one (a quarter of a dashboard), so a
+ * value never runs out of its cell. Unmeasured (0): one row.
+ */
+export function bandLayout(width: number, cells: number[]): BandLayout {
+  const need = (n: number) => n * KPI_CELL_MIN + Math.max(0, n - 1) * KPI_GAP;
+  const together = cells.reduce((sum, n) => sum + need(n), 0)
+    + Math.max(0, cells.length - 1) * KPI_GROUP_SPACE;
+  if (!(width > 0) || width >= together) {
+    return { oneRow: true, columns: [...cells] };
+  }
+  const most = Math.max(1, ...cells);
+  let shared = 1;
+  if (width >= need(most)) {
+    shared = most;
+  } else if (width >= need(2)) {
+    shared = Math.min(2, most);
+  }
+  return { oneRow: false, columns: cells.map(() => shared) };
 }
 
 /**
@@ -129,7 +224,7 @@ export function barMinutes(count: number, endUnix: number): number[] {
 /** The top of the bar scale: the busiest minute rounded up to a readable number. */
 export function scaleMax(max: number): number {
   if (max <= 10) {
-    return Math.max(0, Math.ceil(max));
+    return Math.max(1, Math.ceil(max));
   }
   const power = 10 ** Math.floor(Math.log10(max));
   const step = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((s) => s * power >= max) || 10;
@@ -171,8 +266,8 @@ const NONE: Sections = {
 };
 
 /**
- * What a board variant shows: the page everything; the dashboard widgets (Peter, 2026-11-18: "in 3
- * oder 4 verschiedenen Varianten") a part each. Unknown variants show everything.
+ * What a board variant shows: the page everything; the dashboard widgets a part each. Unknown
+ * variants show everything.
  */
 export function sectionsOf(variant: string): Sections {
   switch (variant) {
@@ -203,7 +298,7 @@ export function sectionsOf(variant: string): Sections {
 }
 
 /** The full live log table needs this width; a narrower panel gets the narrow layout. */
-export const LOG_FULL_WIDTH = 560;
+export const LOG_FULL_WIDTH = 760;
 
 /** Narrow live log (phones, narrow dashboard columns); unmeasured (0) stays full. */
 export function logNarrow(width: number): boolean {
@@ -243,7 +338,7 @@ export function retryInSeconds(nextAt: number, now: number): number {
   return Math.max(0, Math.ceil((nextAt - now) / 1000));
 }
 
-interface OptionStorage {
+export interface OptionStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
@@ -283,10 +378,9 @@ export interface TechSource {
 }
 
 /**
- * The small technical info after the status (Peter, 2026-11-19, switchable in the plugin
- * settings): how long the last calculations of the newest numbers and of the lists took, and
- * whether the lists are estimated from a sample (the largest factor: 1 of k rows read). '' before
- * the first timed calculation.
+ * The small technical info under the status (switchable in the plugin settings): how long the last
+ * calculations of the newest numbers and of the lists took, and whether the lists are estimated
+ * from a sample (the largest factor: 1 of k rows read). '' before the first timed calculation.
  */
 export function techLine(
   fast: TechSource,
@@ -304,4 +398,31 @@ export function techLine(
   }
   const k = Math.max(1, fast.k || 1, slow.kVisits || 1, slow.kActions || 1);
   return `${times} · ${k > 1 ? tr('TechSample', k) : tr('TechSampleNone')}`;
+}
+
+/**
+ * Why the latest visits are missing, for the widget that shows nothing else; '' while they are
+ * there, before the first answer, or for a reason not known here.
+ */
+export function logHiddenText(data: SnapshotAnswer | null, tr: Translate): string {
+  switch (data?.latestVisitsHiddenReason) {
+    case 'visitsLogOff':
+      return tr('LogHiddenVisitsLog');
+    case 'dataRounding':
+      return tr('LogHiddenRounding');
+    default:
+      return '';
+  }
+}
+
+/**
+ * With a segment chosen in Matomo's selector: the board shows all visits anyway (live views with
+ * segments are Pro), and admins with promotions on read where they come from. '' without a
+ * segment.
+ */
+export function segmentNote(segment: string | undefined, proHint: boolean, tr: Translate): string {
+  if (!segment) {
+    return '';
+  }
+  return proHint ? `${tr('SegmentIgnored')} ${tr('SegmentPro')}` : tr('SegmentIgnored');
 }

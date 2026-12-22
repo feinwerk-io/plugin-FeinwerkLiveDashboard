@@ -17,10 +17,7 @@ namespace Piwik\Plugins\FeinwerkLiveDashboard\Format;
  */
 final class PayloadFormatter
 {
-    /** fast tier: key => kind of list */
-    private const FAST_LISTS = ['channelsNow' => 'referrer', 'countriesNow' => 'country'];
-
-    /** slow tier: key => kind of list; each value is a map list window => list */
+    /** key => kind of list; each value is a map list window => list */
     private const WINDOW_LISTS = [
         'channels' => 'referrer',
         'countries' => 'country',
@@ -41,50 +38,65 @@ final class PayloadFormatter
     {
         // the today tier's counting state (Snapshot\IncrementalCount) is for its next run, not for the board
         unset($tiers['today']['counted']);
-        foreach (self::FAST_LISTS as $key => $kind) {
-            if (isset($tiers['fast'][$key]) && is_array($tiers['fast'][$key])) {
-                $tiers['fast'][$key] = self::rows($tiers['fast'][$key], $kind, $labeler);
-            }
-        }
         if (isset($tiers['fast']['pagesNow']) && is_array($tiers['fast']['pagesNow'])) {
             foreach ($tiers['fast']['pagesNow'] as $part => $list) {
                 $tiers['fast']['pagesNow'][$part] = self::rows((array) $list, 'page', $labeler);
             }
         }
         if (isset($tiers['fast']['newestVisits']) && is_array($tiers['fast']['newestVisits'])) {
-            $tiers['fast']['newestVisits'] = array_map(static fn (array $v): array => [
-                'time' => $v[0],
-                'country' => $v[1],
-                'countryLabel' => $labeler->country((string) $v[1]),
-                'channel' => $labeler->referrerType((int) $v[2]),
-                'source' => self::text((string) $v[3]),
-                'device' => $labeler->deviceType((int) $v[4]),
-                'page' => (int) $v[5] === 0 || (string) $v[6] === '' ? $labeler->noPage() : self::text((string) $v[6]),
-                'title' => (int) $v[5] === 0 || (string) $v[7] === '' ? $labeler->noPage() : self::text((string) $v[7]),
-                'actions' => $v[8],
-                'icons' => array_values(array_map('strval', (array) ($v[9] ?? []))),
-                'duration' => (int) ($v[10] ?? 0),
-            ], $tiers['fast']['newestVisits']);
+            // labels for people, and Matomo's ids next to them for API clients (the same in every language)
+            $tiers['fast']['newestVisits'] = array_map(static function (array $v) use ($labeler): array {
+                // no last page (URL id 0): the last action was no page view; a page without a title still is one
+                $noPage = (int) $v[5] === 0 || (string) $v[6] === '';
+                return [
+                    'time' => $v[0],
+                    'country' => $v[1],
+                    'countryLabel' => $labeler->country((string) $v[1]),
+                    'channel' => $labeler->referrerType((int) $v[2]),
+                    'channelType' => (int) $v[2],
+                    'source' => self::text((string) $v[3]),
+                    'device' => $labeler->deviceType((int) $v[4]),
+                    'deviceType' => (int) $v[4],
+                    'page' => $noPage ? $labeler->noPage() : self::text((string) $v[6]),
+                    'title' => $noPage ? $labeler->noPage() : ((string) $v[7] === '' ? $labeler->unknown() : self::text((string) $v[7])),
+                    'noPageView' => $noPage,
+                    'actions' => $v[8],
+                    'icons' => array_values(array_map('strval', (array) ($v[9] ?? []))),
+                    'duration' => (int) ($v[10] ?? 0),
+                ];
+            }, $tiers['fast']['newestVisits']);
         }
+        if (isset($tiers['slow']) && is_array($tiers['slow'])) {
+            $tiers['slow'] = self::lists($tiers['slow'], $labeler);
+        }
+        if (isset($tiers['today']['lists']) && is_array($tiers['today']['lists'])) {
+            $tiers['today']['lists'] = self::lists($tiers['today']['lists'], $labeler);
+        }
+        return $tiers;
+    }
+
+    /** The lists per time window: those of the slow tier, and in the same shape those since local midnight. */
+    private static function lists(array $payload, Labeler $labeler): array
+    {
         foreach (self::WINDOW_LISTS as $key => $kind) {
-            if (isset($tiers['slow'][$key]) && is_array($tiers['slow'][$key])) {
-                foreach ($tiers['slow'][$key] as $window => $list) {
-                    $tiers['slow'][$key][$window] = self::rows((array) $list, $kind, $labeler);
+            if (isset($payload[$key]) && is_array($payload[$key])) {
+                foreach ($payload[$key] as $window => $list) {
+                    $payload[$key][$window] = self::rows((array) $list, $kind, $labeler);
                 }
             }
         }
-        if (isset($tiers['slow']['regions']) && is_array($tiers['slow']['regions'])) {
-            foreach ($tiers['slow']['regions'] as $window => $regions) {
-                $tiers['slow']['regions'][$window] = array_map(static fn (array $r): array => [
+        if (isset($payload['regions']) && is_array($payload['regions'])) {
+            foreach ($payload['regions'] as $window => $regions) {
+                $payload['regions'][$window] = array_map(static fn (array $r): array => [
                     'country' => (string) $r[0],
                     'region' => self::text((string) $r[1]),
                     'count' => $r[2],
                 ], (array) $regions);
             }
         }
-        if (isset($tiers['slow']['cities']) && is_array($tiers['slow']['cities'])) {
-            foreach ($tiers['slow']['cities'] as $window => $cities) {
-                $tiers['slow']['cities'][$window] = array_map(static fn (array $c): array => [
+        if (isset($payload['cities']) && is_array($payload['cities'])) {
+            foreach ($payload['cities'] as $window => $cities) {
+                $payload['cities'][$window] = array_map(static fn (array $c): array => [
                     'country' => $c[0],
                     'countryLabel' => $labeler->country((string) $c[0]),
                     'region' => self::text((string) $c[1]),
@@ -95,7 +107,7 @@ final class PayloadFormatter
                 ], (array) $cities);
             }
         }
-        return $tiers;
+        return $payload;
     }
 
     /** A name as Matomo's tracker stored it (htmlspecialchars), as plain text. */

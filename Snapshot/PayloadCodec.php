@@ -15,8 +15,12 @@ namespace Piwik\Plugins\FeinwerkLiveDashboard\Snapshot;
  */
 final class PayloadCodec
 {
-    /** 2 since the list windows of 3, 10, 30 and 60 minutes, 3 since the cities per window, 4 with the regions (all 2026-11-18): older rows are computed again */
-    public const VERSION = 4;
+    /**
+     * 2 since the list windows of 3, 10, 30 and 60 minutes, 3 since the cities per window, 4 with the regions, 5 without
+     * the values nothing read (the 5-minute counters, channels and countries now, converted visits): older rows are
+     * computed again
+     */
+    public const VERSION = 5;
     private const MAX_BYTES = 16777215; // MEDIUMBLOB
 
     public static function encode(array $payload): string

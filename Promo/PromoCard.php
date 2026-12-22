@@ -10,11 +10,12 @@
 namespace Piwik\Plugins\FeinwerkLiveDashboard\Promo;
 
 /**
- * Where the live board shows its promotion, and the card in its dashboard widgets (Peter, 2026-11-19: the tip line under
- * the feedback row of the board page, the card in the dashboard widgets; the kit's single-card form, Page Filter
- * Report docs/footer.md "The card in dashboard widgets"). The card shows the tip line's message of the day: its title
- * as the bold name, its sentence and its link. Its id ends in "-card", so hiding the card never hides the line of the
- * same message and the other way round (localStorage fwpromo:<id>:dismissed, javascripts/promocard.js). Markup in
+ * Where the live board shows its promotion, and the card in its dashboard widgets: the tip line under the feedback row
+ * of the board page, the card in the dashboard widgets. The card shows the tip line's message of the day: its title as
+ * the bold name, its sentence and its link. Its id ends in "-card", so hiding the card never hides the line of the same
+ * message and the other way round (localStorage fwpromo:<id>:dismissed, javascripts/promocard.js). The card is a
+ * pausable place "card", like the cards of the other Feinwerk plugins: its x empties the place for PAUSE_DAYS, and a
+ * pause set by another plugin's card keeps this card away too (fwpromo:place:card:paused). Markup in
  * templates/_promoCard.twig, styles in stylesheets/promocard.css. Pure.
  */
 final class PromoCard
@@ -22,13 +23,16 @@ final class PromoCard
     /** appended to the message id: a key of its own for the card */
     public const ID_SUFFIX = '-card';
 
+    /** days the card place stays empty after the x; demo mode pauses nothing */
+    public const PAUSE_DAYS = 30;
+
     public const LINE = 'line';
     public const CARD = 'card';
 
     /**
      * The tip line on the board's own page, the card in a dashboard widget: the five dashboard-only widgets, and the
-     * full board when someone puts it on a dashboard (house rule: in a dashboard widget the promotion is the card, never
-     * the tip line). Nothing in a Widgetize embed.
+     * full board when someone puts it on a dashboard (in a dashboard widget the promotion is the card, never the tip
+     * line). Nothing in a Widgetize embed.
      *
      * @param bool $fullBoard   the widget is the whole board (Visitors > Live Dashboard), not one of its parts
      * @param bool $embedded    Widgetize (module=Widgetize or disableLink=1, PromoLine::isEmbedded())
@@ -48,7 +52,7 @@ final class PromoCard
      * Variables of templates/_promoCard.twig from the tip line's variables (PromoLine::variables()), null without a line.
      *
      * @param array<string, mixed>|null $line
-     * @return array{id: string, days: int, demo: bool, name: string, text: string, link: string, url: string, external: bool, note: string, title: string}|null
+     * @return array{id: string, days: int, demo: bool, name: string, text: string, link: string, url: string, external: bool, note: string, title: string, pauseDays: int}|null
      */
     public static function fromLine(?array $line, string $more): ?array
     {
@@ -69,6 +73,8 @@ final class PromoCard
             'external' => (bool) $line['external'],
             'note' => (string) $line['note'],
             'title' => (string) $line['note'] !== '' ? (string) $line['note'] : (string) $line['link'],
+            // demo mode (test instances): the plain rotation, the card hides for the browser session only
+            'pauseDays' => (bool) $line['demo'] ? 0 : self::PAUSE_DAYS,
         ];
     }
 }

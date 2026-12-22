@@ -1,5 +1,92 @@
 # Changelog
 
+## 5.2.0
+
+New
+
+- Time window "Today" for the lists and the map: everything since midnight, updated every 5 minutes. It is offered on
+  websites with up to 25,000 visits and 50,000 hits that day, so it never becomes a burden for the database.
+- Start mark: click a minute in the bar chart, for example when a newsletter goes out, and the live dashboard shows the
+  new visits since then beside the same time before, for up to an hour. The browser calculates it from the numbers it
+  already has; the database is not asked.
+- Pages, channels, campaigns, goals and orders are links: a click opens the matching Matomo report for today. The
+  tooltip says so, and on touch screens the links have the link colour.
+- Today's visits show how they compare with the same weekday last week at this time, for example "+12 % compared with
+  last Tuesday at this time".
+- Latest visits: the list always shows the ten newest visits of the last 7 days with their time, also when nobody is
+  active right now; before, it was empty 5 minutes after the last action.
+- On a website without visitors in the last hour, one note says so and leads admins to the tracking code.
+- New API methods for AI assistants and scripts: `getLiveOverview` (key numbers of a time window and of today),
+  `getLiveList` (one ranked list, such as pages, countries or channels) and `getLatestVisits`, with examples in the
+  README. Wrong API parameters are answered with HTTP 400 and a message that names the allowed values.
+
+Clearer
+
+- Key numbers: one calm band in two groups, "Last 30 minutes" and "Today", instead of six cards.
+- Dashboard widgets: one compact header row, about 50 px less per widget. The time window and the choice between URL and
+  title now apply to every live widget on the page at once.
+- The time window, URL or title and the event tabs are joined switches with an outlined choice, easy to use with the
+  arrow keys. On phones and in narrow widgets the time window stays in one row, and the latest visits leave more room
+  for country and source.
+- The status line shows when the numbers were counted, not when Matomo answered, and says how old they are when a busy
+  database leaves them older than usual. Times are shown in the website's time zone.
+- Until the first numbers arrive, the board shows quiet placeholders instead of zeros and "nobody is active".
+- With a segment chosen, a short line says that the live data always covers all visits; administrators also read that
+  live views with segments will come with Live Dashboard Pro.
+- The widget "Live: Latest visits" says why it stays empty when the visits log is turned off or Matomo rounds the
+  numbers of the website.
+- Screen readers announce changes of the live status, waiting panels and rank changes in words, and no longer every
+  update. The bars of past minutes are easier to see.
+- Clearer texts in all five languages, with the quotation marks and spaces of each language.
+
+Busy websites
+
+- Visits of the time window stay exact, like the visitors active now, conversions and revenue. Page views from a sample
+  show "≈" with the tooltip "estimated from a sample".
+- After a slow calculation the board returns to exact lists and full detail as soon as the database has room again;
+  before, it could stay on a sample for good.
+- The samples are right on database clusters that number their rows in steps (for example Galera); before, lists could
+  stay empty or show several times too much.
+- Each update reads fewer rows. The hits since midnight, the heaviest read on large websites, are no longer counted.
+
+Fixed
+
+- The board no longer freezes after a lost connection: a request without an answer is given up after a minute and tried
+  again, and the status says so meanwhile.
+- Live widgets that were closed or reloaded on a dashboard stop asking Matomo for data.
+- After local midnight, today's visits and revenue never show the numbers of the previous day.
+- When the database is too slow for a complete update, numbers of an earlier one stay for five minutes at most, today's
+  totals for about 25 minutes. Before, conversions and page views counted hours ago could look current. What is missing
+  shows as loading, not as "no data".
+- After a short interruption the map of a country can be opened again without reloading the page.
+- With a separate reader database, a quiet website no longer looks delayed.
+- The live map says what is missing: visits without a known region no longer read as a gap of the Matomo version, and
+  they are no longer added to the regions of older maps. City names keep off the circles of other cities.
+- Latest visits: the tooltip of a cut source shows the full source and its channel.
+- Spanish and Italian numbers have their thousands separator from 1,000 on, as in Matomo's reports.
+- The feedback question no longer shows for anonymous viewers, who cannot vote.
+- Every Matomo page is a little lighter: the plugin sends its texts to the browser only on pages that can show the live
+  board.
+
+Tips and Feinwerk Connector
+
+- Under the live dashboard the tip on the free Feinwerk Sentinel comes first, because it reports by itself when goals or
+  tracking stop. The campaigns tip offers Feinwerk Campaign Manager and goes away once it is connected.
+- "×" on the Feinwerk card in the dashboard widgets keeps the card place of the dashboard empty for 30 days.
+- Installing the Feinwerk Connector: the button shows its progress and takes no second click, and after a failed
+  activation the page shows the real state.
+
+API changes
+
+- `getSnapshot` no longer carries values that the live dashboard never showed: `actions` of the today part, `visits5`,
+  `actions5`, `conversions5`, `revenue5`, `channelsNow` and `countriesNow` of the fast part, `convertedVisits` and
+  `typesPartial` of the slow part.
+- `getSnapshot` also carries `visitsLastWeek`, the lists of today, Matomo's ids for channel and device of the latest
+  visits, and says why the latest visits are left out and whether Matomo rounds the numbers. `idSite` must be a whole
+  number.
+- `getSnapshot`: the new field `overdue` holds the age of the live numbers in seconds when a busy database left them
+  older than usual, else 0. `delayed` is then true as well, not only while a reader database is behind.
+
 ## 5.1.1
 
 - Full screen is now a small icon in the top right corner instead of a button with text.

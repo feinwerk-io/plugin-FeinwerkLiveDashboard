@@ -10,7 +10,7 @@
 namespace Piwik\Plugins\FeinwerkLiveDashboard\Panels;
 
 /**
- * One pass over the hits of a read (concept 3.4). Events (a category is set) count by category and action; hits with a
+ * One pass over the hits of a read. Events (a category is set) count by category and action; hits with a
  * URL count by URL id and title id, which the computer later splits into pages, downloads and outlinks by
  * log_action.type; hits without a URL but with a name are site search keyword candidates. Every hit counts as an action
  * (Matomo's "actions" of its real-time counters) and in a per-minute sparkline. Like VisitAggregator, a hit goes into

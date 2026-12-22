@@ -10,8 +10,8 @@
 namespace Piwik\Plugins\FeinwerkLiveDashboard\Engine;
 
 /**
- * Sampling above the row caps (concept 3.7): a window with more rows than the cap is read as every k-th row
- * (`idvisit % k = 0`, `idlink_va % k = 0`), and counts are scaled by k.
+ * Sampling above the row caps: a window with more rows than the cap is read as about every k-th row, chosen by the
+ * primary key (LogQueries), and counts are scaled by k.
  */
 final class Sampling
 {

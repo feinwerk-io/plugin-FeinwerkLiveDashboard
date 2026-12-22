@@ -10,6 +10,8 @@ export interface Row {
   id: number | string;
   label: string;
   count: number;
+  /** the report the row leads to (reportLinks.ts), missing or empty without one */
+  href?: string;
 }
 
 export interface GoalRow {
@@ -57,13 +59,7 @@ export interface LogIcon {
 export interface FastPayload {
   lag?: number;
   activeNow?: number;
-  visits5?: number;
-  actions5?: number;
-  conversions5?: number;
-  revenue5?: number;
   pagesNow?: { urls: Row[]; titles: Row[] };
-  channelsNow?: Row[];
-  countriesNow?: Row[];
   /** only while the website's visits log is on */
   newestVisits?: NewestVisit[];
   k?: number;
@@ -72,8 +68,8 @@ export interface FastPayload {
   partial?: boolean;
 }
 
-/** The list windows a viewer can choose, in minutes. */
-export type ListWindow = '3' | '10' | '30' | '60';
+/** The list windows a viewer can choose: minutes, or since the website's local midnight. */
+export type ListWindow = '3' | '10' | '30' | '60' | 'today';
 
 /** A value per list window. */
 export type ByWindow<T> = Partial<Record<ListWindow, T>>;
@@ -82,7 +78,6 @@ export interface SlowPayload {
   /** end of the counted minutes (Unix time): earlier than the computation while the reader lags */
   end?: number;
   visits?: ByWindow<number>;
-  convertedVisits?: ByWindow<number>;
   channels?: ByWindow<Row[]>;
   campaigns?: ByWindow<Row[]>;
   /** only with the plugin MarketingCampaignsReporting (campaign source, mtm_source) */
@@ -110,6 +105,8 @@ export interface SlowPayload {
   orders?: ByWindow<number>;
   orderRevenue?: ByWindow<number>;
   goals?: ByWindow<GoalRow[]>;
+  /** false: a busy database left out cities and regions, their empty lists say nothing */
+  places?: boolean;
   kVisits?: number;
   kActions?: number;
   /** how long the last calculation took (ms) */
@@ -120,9 +117,14 @@ export interface SlowPayload {
 export interface TodayPayload {
   since?: number;
   visits?: number;
-  actions?: number;
+  /** the visits of the same weekday last week up to the same time; missing or null when unknown */
+  visitsLastWeek?: number | null;
   conversions?: number;
   revenue?: number;
+  /** the lists since midnight (window "today"), only of a day small enough to read every row */
+  lists?: SlowPayload;
+  /** why there are none */
+  listsLeftOut?: 'tooLarge' | 'busy';
   partial?: boolean;
 }
 
@@ -135,11 +137,17 @@ export interface SnapshotAnswer {
   notModified: boolean;
   /** measured lag of the reader database in seconds */
   lag?: number;
+  /** age in seconds of numbers or lists a busy database left older than usual, else 0 */
+  overdue?: number;
   delayed: boolean;
   stale: boolean;
   generatedAt: number;
   computedMs: Record<string, number>;
   logIcons?: LogIcon[];
+  /** why payload.fast.newestVisits is left out: 'visitsLogOff', 'dataRounding' or null */
+  latestVisitsHiddenReason?: string | null;
+  /** Matomo's data rounding is on for the website */
+  rounded?: boolean;
 }
 
 export type Translate = (key: string, ...values: Array<string | number>) => string;

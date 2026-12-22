@@ -25,7 +25,11 @@ final class ComputeContext
         public readonly Budget $budget,
         public readonly bool $visitorLogEnabled,
         /** the tier's payload of its last run (the today tier goes on from its counting state) */
-        public readonly array $previous = []
+        public readonly array $previous = [],
+        /** the reader lag, measured once for every tier of the poll */
+        public readonly ReaderLag $lag = new ReaderLag(),
+        /** the tier's own degrade level: the today tier's is not part of the effective one */
+        public readonly int $ownLevel = 0
     ) {
     }
 }

@@ -10,7 +10,7 @@
 namespace Piwik\Plugins\FeinwerkLiveDashboard\Engine;
 
 /**
- * Limits of one request, read once (LimitsProvider). Defaults from concept 3.4 and 3.7.
+ * Limits of one request, read once (LimitsProvider); administrators can change each in config.ini.php (README).
  */
 final class Limits
 {

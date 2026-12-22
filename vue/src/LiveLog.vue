@@ -11,7 +11,6 @@
   <section class="fwld-panel fwld-log" :class="{ 'fwld-log--narrow': narrow }">
     <header class="fwld-panel__head">
       <h4 class="fwld-panel__title">{{ title }}</h4>
-      <span class="fwld-panel__window">{{ windowLabel }}</span>
     </header>
     <div v-if="rows.length" class="fwld-log__scroll">
       <table class="fwld-log__table">
@@ -24,16 +23,20 @@
         </colgroup>
         <colgroup v-else>
           <col class="fwld-log__col-time">
+          <col class="fwld-log__col-duration">
           <col class="fwld-log__col-country">
           <col class="fwld-log__col-source">
           <col class="fwld-log__col-device">
           <col>
           <col class="fwld-log__col-num">
-          <col v-for="icon in icons" :key="icon.key" class="fwld-log__col-icon">
+          <col v-for="icon in shownIcons" :key="icon.key" class="fwld-log__col-icon">
         </colgroup>
         <thead v-if="narrow">
           <tr>
-            <th scope="col">{{ heads.duration }}</th>
+            <th scope="col">
+              <span class="fwld-log__line">{{ heads.time }}</span>
+              <span class="fwld-log__line">{{ heads.duration }}</span>
+            </th>
             <th scope="col">
               <span class="fwld-log__line">{{ heads.country }}</span>
               <span class="fwld-log__line">{{ heads.source }}</span>
@@ -44,13 +47,14 @@
         </thead>
         <thead v-else>
           <tr>
+            <th scope="col">{{ heads.time }}</th>
             <th scope="col">{{ heads.duration }}</th>
             <th scope="col">{{ heads.country }}</th>
             <th scope="col">{{ heads.source }}</th>
             <th scope="col">{{ heads.device }}</th>
             <th scope="col">{{ heads.page }}</th>
             <th scope="col" class="fwld-log__num">{{ heads.actions }}</th>
-            <th v-for="icon in icons" :key="icon.key" scope="col">
+            <th v-for="icon in shownIcons" :key="icon.key" scope="col">
               <span class="fwld-log__hidden">{{ icon.label }}</span>
             </th>
           </tr>
@@ -61,9 +65,12 @@
             :key="row.key"
             :class="{ 'fwld-flash': fresh.has(row.key) }"
           >
-            <td class="fwld-log__time">{{ row.duration }}</td>
             <template v-if="narrow">
-              <td :title="`${row.country}, ${row.channel}`">
+              <td>
+                <span class="fwld-log__line">{{ row.time }}</span>
+                <span class="fwld-log__line fwld-log__sub">{{ row.duration }}</span>
+              </td>
+              <td :title="`${row.country}, ${fullSource(row)}`">
                 <span class="fwld-log__line">{{ row.country }}</span>
                 <span class="fwld-log__line fwld-log__sub">{{ row.source }}</span>
               </td>
@@ -71,7 +78,7 @@
               <td class="fwld-log__marks">
                 <!-- two rows of fixed places: each kind of icon keeps its own -->
                 <span class="fwld-log__slots">
-                  <span v-for="icon in icons" :key="icon.key" class="fwld-log__slot">
+                  <span v-for="icon in shownIcons" :key="icon.key" class="fwld-log__slot">
                     <img
                       v-if="row.icons.includes(icon.key)"
                       :src="icon.src"
@@ -85,12 +92,14 @@
               </td>
             </template>
             <template v-else>
+              <td>{{ row.time }}</td>
+              <td class="fwld-log__duration">{{ row.duration }}</td>
               <td :title="row.country">{{ row.country }}</td>
-              <td :title="row.channel">{{ row.source }}</td>
+              <td :title="fullSource(row)">{{ row.source }}</td>
               <td :title="row.device">{{ row.device }}</td>
               <td class="fwld-log__page" :title="row.pageTitle">{{ row.page }}</td>
               <td class="fwld-log__num">{{ row.actions }}</td>
-              <td v-for="icon in icons" :key="icon.key" class="fwld-log__icon">
+              <td v-for="icon in shownIcons" :key="icon.key" class="fwld-log__icon">
                 <img
                   v-if="row.icons.includes(icon.key)"
                   :src="icon.src"
@@ -105,6 +114,7 @@
         </tbody>
       </table>
     </div>
+    <Placeholder v-else-if="loading" :rows="6" />
     <p v-else class="fwld-panel__empty">{{ emptyText }}</p>
   </section>
 </template>
@@ -120,9 +130,12 @@ import { defineComponent, PropType } from 'vue';
 import { freshKeys } from './motion';
 import { logNarrow, markColumns } from './board';
 import { LogIcon } from './types';
+import Placeholder from './Placeholder.vue';
 
 export interface LogRow {
   key: string;
+  /** when its last action was, formatted (visitTime) */
+  time: string;
   /** how long the visit has lasted, formatted */
   duration: string;
   country: string;
@@ -136,17 +149,21 @@ export interface LogRow {
 }
 
 export default defineComponent({
+  components: { Placeholder },
   props: {
     title: { type: String, required: true },
-    windowLabel: { type: String, default: '' },
     rows: { type: Array as PropType<LogRow[]>, required: true },
     heads: { type: Object as PropType<Record<string, string>>, required: true },
     icons: { type: Array as PropType<LogIcon[]>, default: () => [] },
     emptyText: { type: String, default: '' },
+    /** no answer yet: placeholders instead of the empty text */
+    loading: { type: Boolean, default: false },
   },
   data() {
     return {
       previous: null as Set<string> | null,
+      /** the kinds of icons a visit had since the panel is open */
+      seenIcons: [] as string[],
       fresh: new Set<string>(),
       // the panel's content width, measured; 0 until then
       width: 0,
@@ -159,9 +176,17 @@ export default defineComponent({
     },
     markWidth(): number {
       // 16 px icons with 2 px between them, and 4 px to the panel's edge
-      return markColumns(this.icons.length) * 18 + 4;
+      return markColumns(this.shownIcons.length) * 18 + 4;
     },
-    // one string, so the watcher runs when the visits change, not when their age ticks
+    /** a column only for the kinds seen: the others would take room from country and source */
+    shownIcons(): LogIcon[] {
+      return this.icons.filter((icon) => this.seenIcons.includes(icon.key));
+    },
+    rowIcons(): string {
+      return Array.from(new Set(this.rows.flatMap((row) => row.icons))).join('\n');
+    },
+    // one string, so the watcher runs when the visits shown change, not for every answer that
+    // brings the same rows again
     rowKeys(): string {
       return this.rows.map((row) => row.key).join('\n');
     },
@@ -179,7 +204,25 @@ export default defineComponent({
       this.observer.disconnect();
     }
   },
+  methods: {
+    /** the source with its channel, for the tooltip: the cell may cut the source */
+    fullSource(row: LogRow): string {
+      return row.channel === '' || row.channel === row.source
+        ? row.source
+        : `${row.source} (${row.channel})`;
+    },
+  },
   watch: {
+    // a kind keeps its column once shown, so the columns do not jump with every answer
+    rowIcons: {
+      immediate: true,
+      handler(joined: string) {
+        const added = joined.split('\n').filter((key) => key && !this.seenIcons.includes(key));
+        if (added.length) {
+          this.seenIcons = [...this.seenIcons, ...added];
+        }
+      },
+    },
     rowKeys: {
       immediate: true,
       handler(joined: string) {

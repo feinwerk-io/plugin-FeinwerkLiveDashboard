@@ -14,13 +14,12 @@ use Piwik\Settings\FieldConfig;
 use Piwik\Settings\Plugin\SystemSetting;
 
 /**
- * The plugin's one setting in Matomo's General settings (the limits stay config.ini.php options, README). Peter,
- * 2026-11-19: "als kleine unauffällige info wäre es noch super, wenn das plugin die query latency anzeigen könnte und
- * ob gesampelt wird oder nicht. Diese Info kann man in den Plugin-Settings an und ausschalten".
+ * The plugin's one setting in Matomo's General settings (the limits stay config.ini.php options, README): whether the
+ * board shows a small note with the calculation time and whether the lists are estimated from a sample.
  */
 class SystemSettings extends \Piwik\Settings\Plugin\SystemSettings
 {
-    /** the heading: the name with spaces, the same in every language, never translated (house rule 2026-10-20) */
+    /** the heading: the name with spaces, the same in every language, never translated */
     public const TITLE = 'Feinwerk Live Dashboard';
 
     /** @var SystemSetting */

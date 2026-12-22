@@ -9,24 +9,36 @@ import { Directive } from 'vue';
 /**
  * Small, calm motion for peripheral vision: a changed value lights up for about a second (CSS
  * class fwld-flash), the big number counts to its new value, new rows of the live log light up.
- * Nothing moves on the first render; with "reduce motion" the stylesheet switches it off and the
- * count jumps (prefersReducedMotion).
+ * Nothing moves on the first render, nor when a value replaces a placeholder (bound as null); with
+ * "reduce motion" the stylesheet switches it off and the count jumps (prefersReducedMotion).
  */
 export const FLASH_CLASS = 'fwld-flash';
 
+/** the same animation under a second name (board.less): switching names restarts it */
+export const FLASH_AGAIN_CLASS = 'fwld-flash--again';
+
+/**
+ * Lights the element up, or starts a running flash anew by switching between the animation's two
+ * names: no layout is read, so many changed values in one update cost no forced reflow each.
+ */
 function restart(el: HTMLElement): void {
-  el.classList.remove(FLASH_CLASS);
-  // reading the layout between remove and add restarts the CSS animation
-  el.getBoundingClientRect();
-  el.classList.add(FLASH_CLASS);
+  if (el.classList.contains(FLASH_CLASS)) {
+    el.classList.toggle(FLASH_AGAIN_CLASS);
+  } else {
+    el.classList.add(FLASH_CLASS);
+  }
+}
+
+function shown(value: unknown): boolean {
+  return value !== null && value !== undefined;
 }
 
 export const flash: Directive<HTMLElement, unknown> = {
   mounted(el) {
-    el.addEventListener('animationend', () => el.classList.remove(FLASH_CLASS));
+    el.addEventListener('animationend', () => el.classList.remove(FLASH_CLASS, FLASH_AGAIN_CLASS));
   },
   updated(el, binding) {
-    if (binding.value !== binding.oldValue) {
+    if (binding.value !== binding.oldValue && shown(binding.value) && shown(binding.oldValue)) {
       restart(el);
     }
   },

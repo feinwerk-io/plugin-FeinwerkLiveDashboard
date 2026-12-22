@@ -16,7 +16,7 @@ use Piwik\Plugins\FeinwerkLiveDashboard\Engine\DegradeStates;
 use Piwik\Plugins\FeinwerkLiveDashboard\Engine\Tier;
 
 /**
- * Snapshots in the table fw_livedashboard_snapshot (concept 3.3): the database is the one thing all web nodes share,
+ * Snapshots in the table fw_livedashboard_snapshot: the database is the one thing all web nodes share,
  * Matomo's default cache is per node. Written and read on the primary (Db::get()), one REPLACE per refresh, read by
  * primary key prefix. The degrade states of a key (one per tier) are the row with tier "state".
  */
@@ -72,6 +72,25 @@ final class DbSnapshotStore implements SnapshotStore
         }
         uksort($snapshots, static fn (string $a, string $b): int => self::order($a) <=> self::order($b));
         return ['snapshots' => $snapshots, 'states' => $states];
+    }
+
+    public function read(int $idSite, int $viewId, Tier $tier): ?Snapshot
+    {
+        $row = Db::fetchRow(
+            'SELECT computed_at, data_until, payload FROM ' . self::tableName() . ' WHERE idsite = ? AND view_id = ? AND tier = ?',
+            [$idSite, $viewId, $tier->value]
+        );
+        $payload = is_array($row) ? PayloadCodec::decode((string) $row['payload']) : null;
+        return $payload === null ? null : new Snapshot($idSite, $viewId, $tier, (int) $row['computed_at'], (int) $row['data_until'], $payload);
+    }
+
+    public function readStates(int $idSite, int $viewId): DegradeStates
+    {
+        $blob = Db::fetchOne(
+            'SELECT payload FROM ' . self::tableName() . ' WHERE idsite = ? AND view_id = ? AND tier = ?',
+            [$idSite, $viewId, self::STATE]
+        );
+        return DegradeStates::fromArray(is_string($blob) ? PayloadCodec::decode($blob) : null);
     }
 
     public function write(Snapshot $snapshot): void

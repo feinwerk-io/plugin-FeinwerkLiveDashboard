@@ -16,10 +16,11 @@ use Piwik\SettingsPiwik;
 use Psr\Log\LoggerInterface;
 
 /**
- * Feedback thumbs ("Does the live dashboard show your visitors correctly?") and the support link next to them, the server side of the Feinwerk
- * feedback kit (docs/feedback-kit.md). The vote goes from the Matomo server to Feinwerk's store
- * (POST /api/v1/feedback): plugin, versions, question, vote, browser family and UI language, nothing about the user or
- * the website. config.ini [FeinwerkLiveDashboard] feedback = 0 switches it off.
+ * Feedback thumbs ("Does the live dashboard show your visitors correctly?") and the support link next to them, the
+ * server side of the Feinwerk feedback kit, which every Feinwerk plugin ships. The vote goes from the Matomo server to
+ * Feinwerk's store (POST /api/v1/feedback, privacy policy clause 7d): plugin, versions, question, vote, browser family
+ * and UI language, nothing about the user, the website or its visitors. config.ini [FeinwerkLiveDashboard]
+ * feedback = 0 switches it off.
  */
 class PluginFeedback
 {
@@ -87,9 +88,18 @@ class PluginFeedback
         $this->transport = $transport ?? [Http::class, 'sendHttpRequestBy'];
     }
 
-    /** @return array<string, ?string> the request body of the store contract (unknown browser or language: null) */
+    /**
+     * The request body of the store contract (unknown browser or language: null). Topic and vote may arrive untrimmed
+     * from Matomo 6's request parsing and are trimmed here.
+     *
+     * @return array<string, ?string>
+     * @throws \InvalidArgumentException with the field name for a question the plugin does not ask or a vote other
+     *                                   than up and down
+     */
     public static function payload(string $topic, string $vote, string $pluginVersion, string $matomoVersion, string $userAgent, string $language): array
     {
+        $topic = trim($topic);
+        $vote = trim($vote);
         if (!in_array($topic, self::TOPICS, true)) {
             throw new \InvalidArgumentException('topic');
         }
@@ -161,14 +171,24 @@ class PluginFeedback
             && !in_array(strtolower(trim((string) $value)), ['0', '', 'off', 'no', 'false'], true);
     }
 
-    /** The store the connector talks to (a test store too), else Feinwerk's store. */
-    public static function endpoint(): string
+    /** the connector's class that knows the store it talks to */
+    public const CONNECTOR_FACTORY = '\Piwik\Plugins\FeinwerkMarketplaceConnector\MarketplaceClientFactory';
+
+    /**
+     * The store an activated connector talks to (a test store too), else Feinwerk's store.
+     *
+     * @param (callable(): bool)|null $isActivated whether the connector is activated (null: ask Matomo)
+     */
+    public static function endpoint(string $factoryClass = self::CONNECTOR_FACTORY, ?callable $isActivated = null): string
     {
-        $factory = '\Piwik\Plugins\FeinwerkMarketplaceConnector\MarketplaceClientFactory';
         $base = '';
         try {
-            if (class_exists($factory) && method_exists($factory, 'url')) {
-                $base = (string) $factory::url();
+            $isActivated = $isActivated ?? static function (): bool {
+                return \Piwik\Plugin\Manager::getInstance()->isPluginActivated('FeinwerkMarketplaceConnector');
+            };
+            // a deactivated connector's settings do not count (and its class is not loaded)
+            if ($isActivated() && class_exists($factoryClass) && method_exists($factoryClass, 'url')) {
+                $base = (string) $factoryClass::url();
             }
         } catch (\Throwable $e) {
             $base = '';

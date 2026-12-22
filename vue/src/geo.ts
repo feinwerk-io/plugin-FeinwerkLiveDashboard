@@ -269,7 +269,8 @@ export interface PlacedLabel {
 
 /**
  * Names for the biggest cities first (the list comes sorted by visits); a name that would cover one
- * already placed is left out, so names never overlap. At most max names.
+ * already placed is left out, so names never overlap. It goes to the side where it covers no other
+ * bubble, if there is one. At most max names.
  */
 export function placeLabels(
   bubbles: Array<{ key: string; x: number; y: number; r: number; name: string }>,
@@ -280,6 +281,8 @@ export function placeLabels(
 ): PlacedLabel[] {
   const boxes: Box[] = [];
   const placed: PlacedLabel[] = [];
+  const meet = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w
+    && a.y < b.y + b.h && b.y < a.y + a.h;
   bubbles.filter((b) => b.name !== '').forEach((b) => {
     if (placed.length >= max) {
       return;
@@ -287,18 +290,28 @@ export function placeLabels(
     const at = labelAt(b.x, b.r, b.name, size, perPixel, mapWidth);
     const height = size * perPixel;
     const y = b.y + 0.35 * height;
-    const box = {
-      x: at.anchor === 'start' ? at.x : at.x - at.width,
+    const boxOf = (x: number, anchor: 'start' | 'end'): Box => ({
+      x: anchor === 'start' ? x : x - at.width,
       y: y - height * 0.8,
       w: at.width,
       h: height,
-    };
-    const overlaps = boxes.some((o) => box.x < o.x + o.w && o.x < box.x + box.w
-      && box.y < o.y + o.h && o.y < box.y + box.h);
-    if (!overlaps) {
-      boxes.push(box);
+    });
+    const left = b.x - b.r - 4 * perPixel;
+    const sides: Array<{ x: number; anchor: 'start' | 'end'; box: Box }> = [
+      { x: at.x, anchor: at.anchor, box: boxOf(at.x, at.anchor) },
+    ];
+    if (at.anchor === 'start' && left >= at.width) {
+      sides.push({ x: left, anchor: 'end', box: boxOf(left, 'end') });
+    }
+    const free = sides.filter(({ box }) => !boxes.some((o) => meet(box, o)));
+    const clear = free.find(({ box }) => !bubbles.some((o) => o !== b && meet(box, {
+      x: o.x - o.r, y: o.y - o.r, w: 2 * o.r, h: 2 * o.r,
+    })));
+    const side = clear || free[0];
+    if (side) {
+      boxes.push(side.box);
       placed.push({
-        key: b.key, x: at.x, y, anchor: at.anchor, text: b.name,
+        key: b.key, x: side.x, y, anchor: side.anchor, text: b.name,
       });
     }
   });

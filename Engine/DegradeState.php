@@ -10,7 +10,7 @@
 namespace Piwik\Plugins\FeinwerkLiveDashboard\Engine;
 
 /**
- * Degrade level of one website and view (concept 3.8), stored next to its snapshots.
+ * Degrade level of one website and view, stored next to its snapshots.
  */
 final class DegradeState
 {

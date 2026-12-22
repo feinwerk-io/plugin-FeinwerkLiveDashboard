@@ -8,15 +8,19 @@ Under Visitors › Live Dashboard for every website you can view. For your dashb
 
 __How current are the numbers?__
 
-Visitors active now, the latest visits and the numbers of the last minutes update every 10 seconds, the lists every minute and today's totals every 5 minutes. When the database is busy and numbers get older, the dashboard says how old they are.
+Visitors active now and the latest visits update every 10 seconds, the numbers and lists of the last 3 to 60 minutes every minute, and today's totals and lists every 5 minutes. When the database is busy and numbers get older, the dashboard says how old they are.
 
 __Does Live Dashboard slow down my Matomo?__
 
-Everyone who watches the same website shares one calculation, so ten or fifty viewers cost about as much as one. Every database read has a time limit, and on heavy traffic the lists use a sample. In our load test with 1,000 new visits per minute, 50 viewers needed less than 2 % of one database CPU core, and tracking was not slower.
+Everyone who watches the same website shares one calculation; each further viewer adds only a short request every 10 seconds. Every database read has a time limit, and on heavy traffic the lists use a sample. In our load test with 1,000 new visits per minute, 50 viewers needed about 4 % of one database CPU core, and tracking was not slower.
 
-__What does "estimated" next to a list mean?__
+__Why is there no "Today" among the time windows on one of my websites?__
 
-On very busy websites the lists of the longer time windows are calculated from a sample of the visits and scaled up. The key numbers above them stay exact.
+For "Today" the live dashboard reads every visit and every action since midnight, so it offers this choice only where that is no burden for your database: up to 25,000 visits and 50,000 actions on that day. Busier websites have the windows of 3 to 60 minutes and Matomo's own reports for today, one click away from each page, channel, campaign and goal. On a very busy database the choice can also be missing for a while, for example after midnight.
+
+__What do "estimated" next to a list and "≈" before a number mean?__
+
+On very busy websites the lists and the map are calculated from a sample of the visits and scaled up; they then say "estimated". The page views of the time window and the new visits per minute of the bar chart can be estimated the same way and then show "≈" before the number. Visits, the visitors active now, conversions and revenue always stay exact.
 
 __Who can see the live dashboard?__
 
@@ -29,6 +33,10 @@ The map shows a city only from 3 visits in the time window, so single visits can
 __Which time zone does "today" use?__
 
 The time zone of the website in Matomo: today starts at midnight there.
+
+__Why do I not see the comparison with last week?__
+
+Today's visits are compared with the same weekday last week up to the same time of day. The comparison needs the raw data of that whole day, so it is missing in the first week of a website and where Matomo deletes raw data after a few days. It is also left out in the first half hour after midnight, while the database is busy, and when fewer than 20 visits came by this time last week (200 where Matomo rounds report numbers for privacy), because a handful of visits would then change the percentage a lot.
 
 __Can I show it on a wall display?__
 
