@@ -134,14 +134,22 @@ export function logSpan(gridColumns: number): number {
 
 /**
  * The map's width in grid columns: one column stays free beside it for the countries list, and the
- * map takes at most 3 (its height is limited, a wider map only adds empty sides).
+ * map takes at most 3 (its height is limited, a wider map only adds empty sides). Two columns are
+ * the map's alone on the board's page; in the map widget (withList) the list stands beside it.
  */
-export function mapSpan(gridColumns: number): number {
-  return gridColumns >= 3 ? Math.min(3, gridColumns - 1) : Math.max(1, gridColumns);
+export function mapSpan(gridColumns: number, withList = false): number {
+  return gridColumns >= (withList ? 2 : 3)
+    ? Math.min(3, gridColumns - 1)
+    : Math.max(1, gridColumns);
 }
 
 /** The smallest panel width of the board's grid (board.less .fwld-grid: minmax(280px, 1fr)). */
 export const GRID_MIN_COLUMN = 280;
+/**
+ * The same in the map widget (.fwld-board--map): map and countries still read well there, and half
+ * a dashboard has room for both also in a window of 1280 px.
+ */
+export const MAP_WIDGET_MIN_COLUMN = 220;
 
 /**
  * The columns of the board's grid from its width and gap, as repeat(auto-fit, ...) lays them out.
@@ -306,6 +314,15 @@ export const LOG_FULL_WIDTH = 760;
 /** Narrow live log (phones, narrow dashboard columns); unmeasured (0) stays full. */
 export function logNarrow(width: number): boolean {
   return width > 0 && width < LOG_FULL_WIDTH;
+}
+
+/** The narrow live log's columns for the time and the actions (.fwld-log--narrow in board.less). */
+const LOG_FIXED_WIDTH = 80 + 56;
+/** Country and source need this much; with less beside the icons the actions give way. */
+const LOG_PLACE_WIDTH = 130;
+
+export function logTiny(width: number, markWidth: number): boolean {
+  return width > 0 && width - LOG_FIXED_WIDTH - markWidth < LOG_PLACE_WIDTH;
 }
 
 /** The narrow live log puts its icon places into two rows: the columns that takes. */

@@ -12,11 +12,12 @@
 <template>
   <!-- one compact row,
        never wrapped, the question cut with an ellipsis, borderless thumbs, a quiet Support
-       link at the end; after a vote the thanks takes the place of question and thumbs -->
+       link at the end; after a vote the thanks takes the place of question and thumbs, after a
+       thumb down it ends with the link to the support, which replaces the one at the end -->
   <div
     v-if="feedback.enabled || feedback.supportUrl"
     class="fwld-feedback"
-    :class="{ 'is-voted': vote !== '' }"
+    :class="{ 'is-voted': vote !== '', 'has-write-link': canWrite }"
   >
     <template v-if="feedback.enabled">
       <span
@@ -32,7 +33,7 @@
         :aria-label="label(choice)"
         :aria-pressed="vote === choice ? 'true' : 'false'"
         :disabled="vote !== ''"
-        @click="send(choice)"
+        @click="onClick(choice, $event)"
       >
         <svg
           viewBox="0 0 24 24"
@@ -46,10 +47,19 @@
           />
         </svg>
       </button>
-      <span class="fwld-feedback__thanks" role="status">{{ thanks }}</span>
+      <span class="fwld-feedback__thanks" role="status">{{ thanks }}<template
+        v-if="canWrite"
+      >{{ ' ' }}<a
+        ref="write"
+        class="fwld-feedback__write"
+        :href="feedback.supportUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+      >{{ tr('FeedbackThanksDownLink') }}</a></template></span>
     </template>
     <a
-      v-if="feedback.supportUrl"
+      v-if="feedback.supportUrl && !canWrite"
+      ref="support"
       class="fwld-feedback__support"
       :href="feedback.supportUrl"
       target="_blank"
@@ -129,7 +139,11 @@ export default defineComponent({
       if (this.vote === '') {
         return '';
       }
-      return this.vote === 'up' ? this.tr('FeedbackThanks') : this.tr('FeedbackThanksDown');
+      // "What is missing?" only with the link to write to
+      return this.canWrite ? this.tr('FeedbackThanksDown') : this.tr('FeedbackThanks');
+    },
+    canWrite(): boolean {
+      return this.feedback.enabled && this.vote === 'down' && this.feedback.supportUrl !== '';
     },
   },
   methods: {
@@ -138,6 +152,18 @@ export default defineComponent({
     },
     label(choice: Vote): string {
       return choice === 'up' ? this.tr('FeedbackYes') : this.tr('FeedbackNo');
+    },
+    /** by keyboard or screen reader the focus goes on: the thumb is gone after the vote */
+    onClick(vote: Vote, event: MouseEvent) {
+      this.send(vote);
+      if (event.detail === 0) {
+        this.$nextTick(() => {
+          const link = (this.$refs.write || this.$refs.support) as HTMLElement | undefined;
+          if (link) {
+            link.focus();
+          }
+        });
+      }
     },
     send(vote: Vote) {
       this.vote = vote;

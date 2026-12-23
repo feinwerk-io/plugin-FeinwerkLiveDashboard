@@ -69,7 +69,7 @@
     }
 
     // Version 4: a card narrower than NARROW px (a dashboard column at 768 px is about 232 px) wraps: no
-    // logo, the link under the text, the sentence on up to three lines (fwpromo-card--narrow); after an x the focus
+    // logo, the link under the text (fwpromo-card--narrow); after an x the focus
     // moves to the next card's link, or to the next control of the page.
     var NARROW = 300;
     function fit(card) {

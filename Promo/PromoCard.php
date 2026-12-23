@@ -26,6 +26,9 @@ final class PromoCard
     /** days the card place stays empty after the x; demo mode pauses nothing */
     public const PAUSE_DAYS = 30;
 
+    /** translation keys of the short sentences for the card, which is too narrow for the tip line's */
+    private const SENTENCES = ['capi' => 'FeinwerkLiveDashboard_PromoCapiCard'];
+
     public const LINE = 'line';
     public const CARD = 'card';
 
@@ -49,24 +52,39 @@ final class PromoCard
     }
 
     /**
+     * The translation key of the short sentence of this message, '' without one.
+     *
+     * @param array<string, mixed>|null $line
+     */
+    public static function sentenceKey(?array $line): string
+    {
+        return self::SENTENCES[(string) ($line['id'] ?? '')] ?? '';
+    }
+
+    /**
      * Variables of templates/_promoCard.twig from the tip line's variables (PromoLine::variables()), null without a line.
      *
      * @param array<string, mixed>|null $line
-     * @return array{id: string, days: int, demo: bool, name: string, text: string, link: string, url: string, external: bool, note: string, title: string, trialDays: string, price: string, pauseDays: int}|null
+     * @param string $sentence the short sentence (sentenceKey(), translated), '' to take the line's
+     * @return array{id: string, days: int, demo: bool, name: string, text: string, fullText: string, link: string, url: string, external: bool, note: string, title: string, trialDays: string, price: string, pauseDays: int}|null
      */
-    public static function fromLine(?array $line, string $more): ?array
+    public static function fromLine(?array $line, string $more, string $sentence = ''): ?array
     {
         if ($line === null) {
             return null;
         }
+
+        // the line's sentence may end in a colon that its link finishes; the card's short link does not
+        $fullText = rtrim((string) $line['text'], " \t:");
 
         return [
             'id' => $line['id'] . self::ID_SUFFIX,
             'days' => (int) $line['dismissDays'],
             'demo' => (bool) $line['demo'],
             'name' => (string) $line['title'],
-            // the line's sentence may end in a colon that its link finishes; the card's short link does not
-            'text' => rtrim((string) $line['text'], " \t:"),
+            'text' => $sentence !== '' ? $sentence : $fullText,
+            // the tooltip: the card may cut the sentence
+            'fullText' => $fullText,
             // a short link: the card sits in a narrow dashboard column; the line's long link text becomes its title
             'link' => $more,
             'url' => (string) $line['url'],

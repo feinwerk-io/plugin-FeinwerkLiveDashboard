@@ -1,5 +1,30 @@
 # Changelog
 
+## 5.2.2
+
+Changed
+
+- When Matomo stops answering, the live dashboard says so after about 15 seconds instead of a minute, and from when the
+  numbers on the screen are.
+- Amounts from 100,000 on are shown without cents, so they stay on one line.
+- Where the latest visits have little room, as in very narrow dashboard widgets, they leave out the number of actions,
+  so country and source are readable. On a dashboard their title appears once instead of twice.
+- The map widget shows the countries beside the map once it is half a dashboard wide, so it is about half as high.
+- The legend of the map is shorter: the colour scale stands between "few" and "many".
+- After a thumb down the thanks ends with a link to write to us. After a vote by keyboard the focus moves to the link.
+- Tips in dashboard widgets have three lines instead of two, so less of them is cut.
+
+Fixed
+
+- A map that did not load is requested again with the next numbers; reloading the page is no longer needed. While the
+  map of a country takes long, the world map stands in, and the map of the last country no longer appears under the name
+  of the next one.
+- City names on the map also stand above their point, so on small maps they no longer cover several other cities or
+  a bigger one. Names are no longer cut at the edge of the map.
+- Key numbers in two columns no longer leave a gap, and the overview widget has no extra space at the bottom.
+- On phones the red dot of a lost connection keeps its shape, and the text of the button beside it stays on one line.
+- In dark mode the small print in the tips on paid Feinwerk plugins and the focus frames are easier to see.
+
 ## 5.2.1
 
 Changed

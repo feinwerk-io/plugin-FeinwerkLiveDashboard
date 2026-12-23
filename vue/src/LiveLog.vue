@@ -18,7 +18,7 @@
         <colgroup v-if="narrow">
           <col class="fwld-log__col-time">
           <col>
-          <col class="fwld-log__col-num">
+          <col v-if="!tiny" class="fwld-log__col-num">
           <col :style="{ width: `${markWidth}px` }">
         </colgroup>
         <colgroup v-else>
@@ -34,14 +34,14 @@
         <thead v-if="narrow">
           <tr>
             <th scope="col">
-              <span class="fwld-log__line">{{ heads.time }}</span>
-              <span class="fwld-log__line">{{ heads.duration }}</span>
+              <span class="fwld-log__line" :title="heads.time">{{ heads.time }}</span>
+              <span class="fwld-log__line" :title="heads.duration">{{ heads.duration }}</span>
             </th>
             <th scope="col">
-              <span class="fwld-log__line">{{ heads.country }}</span>
-              <span class="fwld-log__line">{{ heads.source }}</span>
+              <span class="fwld-log__line" :title="heads.country">{{ heads.country }}</span>
+              <span class="fwld-log__line" :title="heads.source">{{ heads.source }}</span>
             </th>
-            <th scope="col" class="fwld-log__num">{{ heads.actions }}</th>
+            <th v-if="!tiny" scope="col" class="fwld-log__num">{{ heads.actions }}</th>
             <th scope="col"><span class="fwld-log__hidden">{{ heads.marks }}</span></th>
           </tr>
         </thead>
@@ -74,7 +74,7 @@
                 <span class="fwld-log__line">{{ row.country }}</span>
                 <span class="fwld-log__line fwld-log__sub">{{ row.source }}</span>
               </td>
-              <td class="fwld-log__num">{{ row.actions }}</td>
+              <td v-if="!tiny" class="fwld-log__num">{{ row.actions }}</td>
               <td class="fwld-log__marks">
                 <!-- two rows of fixed places: each kind of icon keeps its own -->
                 <span class="fwld-log__slots">
@@ -128,7 +128,7 @@
  */
 import { defineComponent, PropType } from 'vue';
 import { freshKeys } from './motion';
-import { logNarrow, markColumns } from './board';
+import { logNarrow, logTiny, markColumns } from './board';
 import { LogIcon } from './types';
 import Placeholder from './Placeholder.vue';
 
@@ -173,6 +173,9 @@ export default defineComponent({
   computed: {
     narrow(): boolean {
       return logNarrow(this.width);
+    },
+    tiny(): boolean {
+      return logTiny(this.width, this.markWidth);
     },
     markWidth(): number {
       // 16 px icons with 2 px between them, and 4 px to the panel's edge

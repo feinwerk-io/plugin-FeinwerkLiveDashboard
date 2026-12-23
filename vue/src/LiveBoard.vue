@@ -14,6 +14,7 @@
     :class="{
       'fwld-board--fullscreen': fullscreen,
       'fwld-board--part': variant !== 'full',
+      'fwld-board--map': variant === 'map',
       'fwld-board--in-widget': inWidget,
       'fwld-board--slim': slim,
       'fwld-board--tight': boardWidth > 0 && boardWidth < 300,
@@ -146,6 +147,7 @@
         :texts="mapTexts"
         :estimated="(lists.kVisits || 1) > 1"
         :reduced="lists.places === false ? tr('ReducedDetail') : ''"
+        :revision="listsRevision"
         :visits="mapVisits"
         @select="openCountry"
         @missing="onMapMissing"
@@ -295,7 +297,7 @@ import {
   Bar, bars, boardStatus, BoardStatus, dataTime, inWindow, LIST_WINDOWS, PageLabel, pagesNow,
   readOption,
   retryInSeconds, sparkFor, sparkMinutes, listsOf, windowShown, topPages,
-  writeOption, logSpan, gridColumnsFor, barMinutes,
+  writeOption, logSpan, gridColumnsFor, GRID_MIN_COLUMN, MAP_WIDGET_MIN_COLUMN, barMinutes,
   scaleMax, Sections, sectionsOf, inWidget, mapSpan, feedbackShown, sparkEnd, techLine,
   logHiddenText, segmentNote, tierMissing, weekChange,
 } from './board';
@@ -551,7 +553,13 @@ export default defineComponent({
           if (this.state.loading) {
             return data ? this.tr('OfflineRetry', this.clock(dataTime(data))) : this.tr('Loading');
           }
-          return this.tr('Offline', retryInSeconds(this.state.nextAt, this.now));
+          return data
+            ? this.tr(
+              'OfflineNumbers',
+              this.clock(dataTime(data)),
+              retryInSeconds(this.state.nextAt, this.now),
+            )
+            : this.tr('Offline', retryInSeconds(this.state.nextAt, this.now));
         case 'delayed':
         case 'stale':
           return this.tr(
@@ -861,9 +869,11 @@ export default defineComponent({
       return {
         world: this.tr('MapWorld'),
         noMap: this.tr('MapNoMap'),
+        notLoaded: this.tr('MapNotLoaded'),
         noRegions: this.tr('MapNoRegions'),
         noRegion: this.tr('MapRegionUnknown'),
-        legend: this.tr('MapLegend'),
+        // the colour scale stands where the text has its placeholder
+        legend: this.tr('MapLegend', '\n').split('\n').map((part) => part.trim()),
         legendCities: this.tr('MapLegendCities', this.cityMinVisits),
         hint: this.tr('MapHint'),
         estimated: this.tr('Estimated'),
@@ -1092,9 +1102,14 @@ export default defineComponent({
       if (grid) {
         this.boardWidth = grid.clientWidth;
         const gap = parseFloat(window.getComputedStyle(grid).columnGap);
-        const columns = gridColumnsFor(grid.clientWidth, gap);
+        const mapWidget = this.variant === 'map';
+        const columns = gridColumnsFor(
+          grid.clientWidth,
+          gap,
+          mapWidget ? MAP_WIDGET_MIN_COLUMN : GRID_MIN_COLUMN,
+        );
         this.logColumns = logSpan(columns);
-        this.mapColumns = mapSpan(columns);
+        this.mapColumns = mapSpan(columns, mapWidget);
       }
       const band = this.band();
       if (band) {

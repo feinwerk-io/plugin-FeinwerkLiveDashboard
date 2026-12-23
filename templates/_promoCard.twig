@@ -4,11 +4,11 @@
    until javascripts/promocard.js has checked the pause, the 30 days of the card and the one card per page (older copies
    of the script in other plugins never see it there). Its x empties the place for pauseDays, and a pause set by another
    plugin's card keeps this one away too; demo mode (pauseDays 0) keeps the plain rotation. No dashboard gate and no
-   widget hiding: the server decides where the card goes, and the board around it stays. The sentence keeps to two
-   lines, the rest is in its title. A link inside Matomo (the connector in the instance's own Marketplace) opens in the
+   widget hiding: the server decides where the card goes, and the board around it stays. The sentence keeps to
+   three lines, the whole one of the tip line is in its title. A link inside Matomo (the connector in the instance's own Marketplace) opens in the
    same tab ("?? true": Twig's default filter would replace false); the admin note of the connector message is the
    link's title. Where this Matomo can start a free trial of the advertised plugin (trialDays), a line across the card
-   says so with the price beside it; an admin, whose link leads to the store page, reads that the super user can.
+   says so with the price beside it; an admin, whose link leads to the store page, reads whom to ask.
    The mark is the kit's card mark, inline (no ids, the card can be on the page five times); no Feinwerk logo in the
    card. #}
 <div class="fwpromo-rotation" {% if promoCard.pauseDays ?? 0 %}data-fwpromo-pausable="card" data-fwpromo-pause="card" data-fwpromo-pause-days="{{ promoCard.pauseDays }}"{% else %}data-fwpromo-rotation="card"{% endif %}><template>
@@ -16,10 +16,10 @@
         <span class="fwpromo-card__mark"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#0e3b3a"/><g fill="#9fd8d2"><circle cx="16" cy="8.6" r="2.5"/><circle cx="8.6" cy="16" r="2.5"/><circle cx="23.4" cy="16" r="2.5"/><circle cx="16" cy="23.4" r="2.5"/></g><circle cx="16" cy="16" r="4.3" fill="#8ee6c8"/></svg></span>
         <span class="fwpromo-card__body">
             <strong>{{ promoCard.name }}</strong>
-            <span title="{{ promoCard.text }}">{{ promoCard.text }}</span>
+            <span title="{{ promoCard.fullText }}">{{ promoCard.text }}</span>
         </span>
         <a class="fwpromo-card__link" href="{{ promoCard.url }}"{% if promoCard.external ?? true %} target="_blank" rel="noopener"{% endif %}{% if promoCard.title ?? '' %} title="{{ promoCard.title }}"{% endif %}>{{ promoCard.link }}</a>
-        {% if promoCard.trialDays ?? '' %}<div class="fwpromo-card__trial"><b>{{ ((promoCard.external ?? true) ? 'FeinwerkLiveDashboard_PremiumTrialAdmin' : 'FeinwerkLiveDashboard_PremiumTrial')|translate(promoCard.trialDays) }}</b>{% if promoCard.price ?? '' %} <small>{{ promoCard.price }}</small>{% endif %}</div>{% endif %}
+        {% if promoCard.trialDays ?? '' %}<div class="fwpromo-card__trial"><b>{{ ((promoCard.external ?? true) ? 'FeinwerkLiveDashboard_PremiumTrialAdminShort' : 'FeinwerkLiveDashboard_PremiumTrial')|translate(promoCard.trialDays) }}</b>{% if promoCard.price ?? '' %} <small>{{ promoCard.price }}</small>{% endif %}</div>{% endif %}
         <button type="button" class="fwpromo-card__close" title="{{ 'FeinwerkLiveDashboard_PromoDismiss'|translate }}"
                 aria-label="{{ 'FeinwerkLiveDashboard_PromoDismiss'|translate }}"><span aria-hidden="true">&times;</span></button>
     </div>

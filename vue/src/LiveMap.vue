@@ -82,15 +82,16 @@
     <div v-if="legendShown" class="fwld-map__legend">
       <template v-if="countryMap">
         <span v-if="!wholeCountry" class="fwld-map__key">
+          <span>{{ texts.legend?.[0] }}</span>
           <span class="fwld-map__scale" aria-hidden="true"></span>
-          <span>{{ texts.legend }}</span>
+          <span>{{ texts.legend?.[1] }}</span>
         </span>
         <span class="fwld-map__key">
           <span class="fwld-map__dot" aria-hidden="true"></span>
           <span>{{ texts.legendCities }}</span>
         </span>
       </template>
-      <span v-else>{{ texts.hint }}</span>
+      <span v-else>{{ failed ? texts.notLoaded : texts.hint }}</span>
     </div>
   </section>
 </template>
@@ -104,10 +105,10 @@
  */
 import { defineComponent, PropType } from 'vue';
 import {
-  Box, bubbleRadius, inside, iso2, iso3, pathsBox, placeLabels, project, shade,
+  Anchor, Box, bubbleRadius, inside, iso2, iso3, pathsBox, placeLabels, project, shade,
   unitsPerPixel as perPixel, WorldMap,
 } from './geo';
-import { loadWorldMap } from './worldMap';
+import { loadWorldMap, MAP_WAIT_MS } from './worldMap';
 
 export interface MapCountryRow {
   /** Matomo's country code (de) */
@@ -138,11 +139,14 @@ export interface MapCityRow {
 export interface MapTexts {
   world?: string;
   noMap?: string;
+  /** the world map stands in for the open country, whose map has not come yet */
+  notLoaded?: string;
   /** the country map knows no region codes of this Matomo version (Matomo 5's FIPS maps) */
   noRegions?: string;
   /** the visits have no region (their location says only the country) */
   noRegion?: string;
-  legend?: string;
+  /** what the colours mean: the text before the scale and the one after it */
+  legend?: string[];
   legendCities?: string;
   hint?: string;
   /** "estimated" beside the title, and what it means */
@@ -171,7 +175,7 @@ interface Bubble {
 interface Label {
   key: string;
   x: number;
-  anchor: 'start' | 'end';
+  anchor: Anchor;
   y: number;
   size: number;
   halo: number;
@@ -202,6 +206,8 @@ export default defineComponent({
     estimated: { type: Boolean, default: false },
     /** regions and cities were not read: what to say about it, '' when they were */
     reduced: { type: String, default: '' },
+    /** changes with every new count of the lists: the time to ask again for a map that failed */
+    revision: { type: String, default: '' },
     /** "Bayern: 6 visits" */
     visits: {
       type: Function as PropType<(label: string, count: number) => string>,
@@ -213,8 +219,14 @@ export default defineComponent({
     return {
       world: null as WorldMap | null,
       countryMap: null as WorldMap | null,
+      /** the country countryMap shows: the last one while the next one's map is on its way */
+      mapCode: '',
       /** Matomo has no map of the open country */
       missing: false,
+      /** the open country's map failed or takes long: the world map stands in for it */
+      failed: false,
+      /** runs while the open country's map is on its way */
+      waiting: undefined as ReturnType<typeof setTimeout> | undefined,
       /** the drawn box in pixels: keeps bubbles and names the same size on every map */
       drawnWidth: 0,
       drawnHeight: 0,
@@ -226,13 +238,18 @@ export default defineComponent({
       return this.country.toLowerCase();
     },
     shown(): WorldMap | null {
-      return this.code === '' ? this.world : this.countryMap;
+      return this.code === '' || (this.failed && !this.countryMap) ? this.world : this.countryMap;
+    },
+    /** heading, shades and cities belong to the map on the screen */
+    drawnCode(): string {
+      return this.countryMap ? this.mapCode : this.code;
     },
     countryRow(): MapCountryRow | undefined {
-      return this.countries.find((row) => row.code.toLowerCase() === this.code);
+      return this.countries.find((row) => row.code.toLowerCase() === this.drawnCode);
     },
     heading(): string {
-      return this.countryRow ? this.countryRow.title : '';
+      // the world map standing in for a country is not that country
+      return this.countryRow && this.shown !== this.world ? this.countryRow.title : '';
     },
     unitsPerPixel(): number {
       if (!this.shown) {
@@ -300,7 +317,8 @@ export default defineComponent({
      */
     knownRegions(): MapRegionRow[] {
       return this.regions
-        .filter((r) => r.country.toLowerCase() === this.code && r.count > 0 && r.region !== '');
+        .filter((r) => r.country.toLowerCase() === this.drawnCode && r.count > 0
+          && r.region !== '');
     },
     /** visits in the open country, none in a region its map knows: shade it as a whole */
     wholeCountry(): boolean {
@@ -321,7 +339,8 @@ export default defineComponent({
     },
     legendShown(): boolean {
       const { legend, hint } = this.texts;
-      return !this.missing && !!(legend || hint) && !(this.countryMap && this.reduced);
+      return !!this.shown && !this.missing && !!(legend || hint)
+        && !(this.countryMap && this.reduced);
     },
     /** the box of the open country's regions: a city stored with a place outside it is left out */
     countryBox(): Box | null {
@@ -334,7 +353,7 @@ export default defineComponent({
       if (!map || !box || this.code === '') {
         return [];
       }
-      const cities = this.cities.filter((c) => c.country.toLowerCase() === this.code
+      const cities = this.cities.filter((c) => c.country.toLowerCase() === this.drawnCode
         && Number.isFinite(c.lat) && Number.isFinite(c.lon));
       const max = Math.max(0, ...cities.map((c) => c.count));
       // the big ones first, so the small ones stay on top and can be pointed at
@@ -352,9 +371,9 @@ export default defineComponent({
     },
     labels(): Label[] {
       const upp = this.unitsPerPixel;
-      const width = this.shown ? this.shown.view.width : 0;
       // the bubbles come biggest first; names that would overlap give way
-      return placeLabels(this.bubbles, LABEL_PX, upp, width, MAX_LABELS).map((label) => ({
+      const map = this.shown ? this.shown.view : { width: 0, height: 0 };
+      return placeLabels(this.bubbles, LABEL_PX, upp, map, MAX_LABELS).map((label) => ({
         key: label.key,
         x: round(label.x),
         y: round(label.y),
@@ -369,24 +388,42 @@ export default defineComponent({
     country() {
       this.loadCountry();
     },
+    revision() {
+      if (!this.world) {
+        this.loadWorld();
+      } else if (this.failed) {
+        this.loadCountry();
+      }
+    },
   },
   mounted() {
-    loadWorldMap(this.url).then((world) => {
-      this.world = world;
-      this.loadCountry();
-    });
+    this.loadWorld();
   },
   beforeUnmount() {
+    clearTimeout(this.waiting);
     if (this.observer) {
       this.observer.disconnect();
     }
   },
   methods: {
-    /** The open country's map; the one shown stays until the next is there (no flicker). */
+    loadWorld() {
+      loadWorldMap(this.url).then((world) => {
+        if (world && !this.world) {
+          this.world = world;
+          this.loadCountry();
+        }
+      }, () => undefined);
+    },
+    /**
+     * The open country's map; the one shown stays for a moment until the next is there (no
+     * flicker), then the world map stands in.
+     */
     loadCountry() {
+      clearTimeout(this.waiting);
       const code = iso3(this.code);
       if (this.code === '' || code === '' || !this.world) {
         this.countryMap = null;
+        this.failed = false;
         this.missing = this.code !== '' && code === '' && this.world !== null;
         if (this.missing) {
           this.$emit('missing', this.code);
@@ -395,16 +432,32 @@ export default defineComponent({
         return;
       }
       const requested = this.code;
+      const standIn = () => {
+        this.countryMap = null;
+        this.failed = true;
+        this.missing = false;
+        this.$nextTick(() => this.observe());
+      };
+      this.missing = false;
+      this.waiting = setTimeout(standIn, MAP_WAIT_MS);
       loadWorldMap(this.url.replace(/world\.svg$/, `${code}.svg`)).then((map) => {
         if (requested !== this.code) {
           return;
         }
+        clearTimeout(this.waiting);
         this.countryMap = map;
+        this.mapCode = requested;
+        this.failed = false;
         this.missing = map === null;
         if (this.missing) {
           this.$emit('missing', requested);
         }
         this.$nextTick(() => this.observe());
+      }, () => {
+        if (requested === this.code) {
+          clearTimeout(this.waiting);
+          standIn();
+        }
       });
     },
     observe() {
@@ -424,12 +477,15 @@ export default defineComponent({
     },
     /** On the world map a click on a country opens it. */
     onClick(event: MouseEvent) {
-      if (this.code !== '') {
+      if (this.shown !== this.world) {
         return;
       }
       const place = (event.target as Element).closest('[data-iso]');
       const code = place ? iso2(place.getAttribute('data-iso') || '') : '';
-      if (code !== '') {
+      if (code !== '' && code === this.code) {
+        // open already, but its map failed: the board would see no change
+        this.loadCountry();
+      } else if (code !== '') {
         this.$emit('select', code);
       }
     },

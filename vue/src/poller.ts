@@ -12,8 +12,10 @@ import { SnapshotAnswer } from './types';
  * comes back as "not modified", pauses while the page is hidden and backs off after errors (10 s,
  * doubling, at most 5 minutes). A request without an answer after a minute is given up and counts
  * as an error: Matomo's AjaxHelper never settles its promise when the browser cancels a request or
- * the connection drops (status 0), and the board would wait for it forever. Everything that touches
- * the browser comes in through PollerDeps, so the logic is tested without one.
+ * the connection drops (status 0), and the board would wait for it forever. Numbers on the screen
+ * are not called live that long: after 15 seconds without an answer the state says error while the
+ * request stays open. Everything that touches the browser comes in through PollerDeps, so the logic
+ * is tested without one.
  */
 
 /** A request for the snapshot that the poller can give up. */
@@ -42,6 +44,7 @@ export interface PollerDeps {
 
 export interface PollerState {
   data: SnapshotAnswer | null;
+  /** no numbers come: a request failed, or the open one is late */
   error: boolean;
   loading: boolean;
   /** clock() when the next request is due, 0 when none is scheduled */
@@ -58,6 +61,8 @@ export const FIRST_BACKOFF_MS = 10000;
 export const MAX_BACKOFF_MS = 300000;
 /** how long a request may stay open before the poller gives it up */
 export const REQUEST_TIMEOUT_MS = 60000;
+/** how long an answer may take before the numbers on the screen no longer count as live */
+export const SLOW_ANSWER_MS = 15000;
 /** the wait when an answer names no usable interval: never 0, that would ask again at once */
 const DEFAULT_POLL_SECONDS = 10;
 
@@ -142,15 +147,29 @@ export function createPoller(deps: PollerDeps): Poller {
     const mine = request;
     const sent = deps.fetch(state.data?.version ?? '');
     pending = sent;
-    watchdog = deps.setTimer(() => {
-      watchdog = null;
-      if (mine === request && inFlight) {
-        request += 1;
-        sent.abort();
-        settle();
-        failed();
-      }
-    }, REQUEST_TIMEOUT_MS);
+    const guard = (ms: number, then: () => void) => {
+      watchdog = deps.setTimer(() => {
+        watchdog = null;
+        if (mine === request && inFlight) {
+          then();
+        }
+      }, ms);
+    };
+    const expire = () => {
+      request += 1;
+      sent.abort();
+      settle();
+      failed();
+    };
+    if (state.data && !state.error) {
+      guard(SLOW_ANSWER_MS, () => {
+        guard(REQUEST_TIMEOUT_MS - SLOW_ANSWER_MS, expire);
+        emit({ error: true });
+      });
+    } else {
+      // no numbers yet, or they are called old already: nothing to take back
+      guard(REQUEST_TIMEOUT_MS, expire);
+    }
     sent.answer.then((answer) => {
       if (mine !== request) {
         return;

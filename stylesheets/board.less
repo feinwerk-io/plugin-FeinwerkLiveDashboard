@@ -178,6 +178,7 @@
 }
 
 .fwld-status__retry {
+  flex: none;
   margin-left: 4px;
   padding: 4px 10px;
   border: 1px solid var(--fwld-border);
@@ -185,6 +186,7 @@
   background: var(--fwld-surface);
   color: var(--fwld-text-light);
   font-size: 12px;
+  white-space: nowrap;
 }
 
 // status line: a dot that breathes while the data is live
@@ -198,6 +200,7 @@
 }
 
 .fwld-status__dot {
+  flex: none;
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -410,6 +413,10 @@
 
 // what came since the start mark, under the chart like its caption
 .fwld-board .fwld-mark {
+  // the × stays beside its text, also where that wraps
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   margin: 4px 0 0 30px;
   padding: 0;
   color: var(--fwld-text);
@@ -564,8 +571,15 @@
   flex: 1 1 100%;
 }
 
-// "Today" with its visits alone: the comparison under the number gets the whole row
-.fwld-kpis__item:only-child {
+.fwld-kpis:not(.fwld-kpis--row) .fwld-kpis__group--cols1 .fwld-kpis__label,
+.fwld-kpis:not(.fwld-kpis--row) .fwld-kpis__group--cols1 .fwld-kpis__value {
+  margin-top: 0;
+}
+
+// "Today" with its visits alone: the comparison under the number gets the whole row; the odd last one of two columns
+// fills its row too
+.fwld-kpis__item:only-child,
+.fwld-kpis__group--cols2 .fwld-kpis__item:last-child:nth-child(odd) {
   grid-column: ~"1 / -1";
 }
 
@@ -577,7 +591,7 @@
   overflow-wrap: anywhere;
 }
 
-// 20 px: "123.456,78 €" fits into the narrowest card of the row of six
+// 20 px: "99.999,99 €" and "1.234.567 €" fit into the narrowest card of the row of six
 .fwld-kpis__value {
   margin: 2px 0 0;
   font-size: 20px;
@@ -788,8 +802,10 @@
   color: var(--fwld-text);
 }
 
-// Matomo outlines every focused element, also after a mouse click: the frame would leave one blue edge of that line
-.fwld-board .fwld-segmented__option:focus:not(:focus-visible) {
+// Matomo outlines every focused element, also after a mouse click: the frame would leave one blue edge of that line, and
+// a country chosen in the list a blue frame across it
+.fwld-board .fwld-segmented__option:focus:not(:focus-visible),
+.fwld-board .fwld-list__pick:focus:not(:focus-visible) {
   outline: 0;
 }
 
@@ -1161,8 +1177,12 @@
   gap: 8px;
 }
 
+// gives way before the words beside it wrap; so large a factor that the words do not lose a fraction of a pixel, which
+// would already wrap them
 .fwld-map__scale {
+  flex-shrink: 100000;
   width: 48px;
+  min-width: 20px;
   height: 8px;
   border-radius: 2px;
   background: linear-gradient(to right, var(--fwld-land), var(--fwld-bar));
@@ -1171,7 +1191,7 @@
 .fwld-map__dot {
   width: 9px;
   height: 9px;
-  margin-left: 8px;
+  flex: none;
   border-radius: 50%;
   background: var(--fwld-city);
 }
@@ -1265,6 +1285,25 @@
 // a dashboard widget: a part of the board, without the page's outer spacing
 .fwld-board--part .fwld-grid {
   margin-top: 12px;
+}
+
+// on a dashboard, also maximised, the widget's own title says it already; an embedded widget has none
+.widgetTop ~ .widgetContent .fwld-board--part .fwld-log .fwld-panel__head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+// a widget with key numbers only: no gap for panels it does not have (the grid stays, the board measures its width there)
+.fwld-board .fwld-grid:empty {
+  margin-top: 0;
+}
+
+// the map widget: map and countries side by side in half a dashboard (MAP_WIDGET_MIN_COLUMN in board.ts)
+.fwld-board--map .fwld-grid {
+  grid-template-columns: repeat(auto-fit, minmax(~"min(220px, 100%)", 1fr));
 }
 
 .fwld-board--part .fwld-board__bar {

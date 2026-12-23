@@ -242,41 +242,29 @@ export function unitsPerPixel(
   return Math.max(viewWidth / boxWidth, viewHeight / boxHeight);
 }
 
-/**
- * Where a city's name goes: right of its bubble, or left of it (text-anchor end) where it would
- * leave the map; when it fits on neither side, the side with more room. The width is estimated
- * (0.6 of the font size per letter): enough for that.
- */
-export function labelAt(
-  x: number, r: number, text: string, size: number, perPixel: number, mapWidth: number,
-): { x: number; anchor: 'start' | 'end'; width: number } {
-  const gap = 4 * perPixel;
-  const width = text.length * size * 0.6 * perPixel;
-  const right = mapWidth - (x + r + gap);
-  const left = x - r - gap;
-  return width > right && left > right
-    ? { x: x - r - gap, anchor: 'end', width }
-    : { x: x + r + gap, anchor: 'start', width };
-}
+/** where a name is held (SVG text-anchor): right of its bubble, above it, left of it */
+export type Anchor = 'start' | 'middle' | 'end';
 
 export interface PlacedLabel {
   key: string;
   x: number;
   y: number;
-  anchor: 'start' | 'end';
+  anchor: Anchor;
   text: string;
 }
 
 /**
  * Names for the biggest cities first (the list comes sorted by visits); a name that would cover one
- * already placed is left out, so names never overlap. It goes to the side where it covers no other
- * bubble, if there is one. At most max names.
+ * already placed is left out, so names never overlap. It goes right of its bubble, left of it or
+ * above it, wherever it fits on the map and covers the fewest other bubbles; a name that fits
+ * nowhere, would cover more than one or a bigger one (it would read as that city's name) is left
+ * out too, the tooltip of its bubble has it. At most max names.
  */
 export function placeLabels(
   bubbles: Array<{ key: string; x: number; y: number; r: number; name: string }>,
   size: number,
   perPixel: number,
-  mapWidth: number,
+  map: { width: number; height: number },
   max: number,
 ): PlacedLabel[] {
   const boxes: Box[] = [];
@@ -287,31 +275,35 @@ export function placeLabels(
     if (placed.length >= max) {
       return;
     }
-    const at = labelAt(b.x, b.r, b.name, size, perPixel, mapWidth);
+    // estimated, 0.6 of the font size per letter: enough to keep names apart
+    const width = b.name.length * size * 0.6 * perPixel;
     const height = size * perPixel;
-    const y = b.y + 0.35 * height;
-    const boxOf = (x: number, anchor: 'start' | 'end'): Box => ({
-      x: anchor === 'start' ? x : x - at.width,
-      y: y - height * 0.8,
-      w: at.width,
-      h: height,
-    });
-    const left = b.x - b.r - 4 * perPixel;
-    const sides: Array<{ x: number; anchor: 'start' | 'end'; box: Box }> = [
-      { x: at.x, anchor: at.anchor, box: boxOf(at.x, at.anchor) },
-    ];
-    if (at.anchor === 'start' && left >= at.width) {
-      sides.push({ x: left, anchor: 'end', box: boxOf(left, 'end') });
-    }
-    const free = sides.filter(({ box }) => !boxes.some((o) => meet(box, o)));
-    const clear = free.find(({ box }) => !bubbles.some((o) => o !== b && meet(box, {
-      x: o.x - o.r, y: o.y - o.r, w: 2 * o.r, h: 2 * o.r,
-    })));
-    const side = clear || free[0];
-    if (side) {
-      boxes.push(side.box);
+    const beside = b.y + 0.35 * height;
+    const spot = (x: number, y: number, anchor: Anchor) => {
+      const shift = { start: 0, middle: width / 2, end: width }[anchor];
+      const box = {
+        x: x - shift, y: y - height * 0.8, w: width, h: height,
+      };
+      const covered = bubbles.filter((o) => o !== b && meet(box, {
+        x: o.x - o.r, y: o.y - o.r, w: 2 * o.r, h: 2 * o.r,
+      }));
+      return {
+        x, y, anchor, box, covered: covered.length, bigger: covered.some((o) => o.r > b.r),
+      };
+    };
+    const [best] = [
+      spot(b.x + b.r + 4 * perPixel, beside, 'start'),
+      spot(b.x - b.r - 4 * perPixel, beside, 'end'),
+      spot(b.x, b.y - b.r - 3 * perPixel, 'middle'),
+    ].filter(({ box, covered, bigger }) => covered <= 1 && !bigger
+      && box.x >= 0 && box.x + box.w <= map.width
+      && box.y >= 0 && box.y + box.h <= map.height
+      && !boxes.some((o) => meet(box, o)))
+      .sort((one, other) => one.covered - other.covered);
+    if (best) {
+      boxes.push(best.box);
       placed.push({
-        key: b.key, x: side.x, y, anchor: side.anchor, text: b.name,
+        key: b.key, x: best.x, y: best.y, anchor: best.anchor, text: b.name,
       });
     }
   });

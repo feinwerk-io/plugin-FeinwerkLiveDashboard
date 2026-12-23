@@ -139,7 +139,7 @@ if (typeof window !== 'undefined') {
 // EXTERNAL MODULE: external {"commonjs":"vue","commonjs2":"vue","root":"Vue"}
 var external_commonjs_vue_commonjs2_vue_root_Vue_ = __webpack_require__("8bbf");
 
-// CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-babel/node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/@vue/cli-plugin-babel/node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist/templateLoader.js??ref--6!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/FeinwerkLiveDashboard/vue/src/LiveBoard.vue?vue&type=template&id=4798dd8e
+// CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-babel/node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/@vue/cli-plugin-babel/node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist/templateLoader.js??ref--6!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/FeinwerkLiveDashboard/vue/src/LiveBoard.vue?vue&type=template&id=1d43e8e4
 
 const _hoisted_1 = {
   class: "fwld-board__bar"
@@ -230,6 +230,7 @@ function render(_ctx, _cache, $props, $setup, $data, $options) {
     class: Object(external_commonjs_vue_commonjs2_vue_root_Vue_["normalizeClass"])(["fwld-board", {
       'fwld-board--fullscreen': _ctx.fullscreen,
       'fwld-board--part': _ctx.variant !== 'full',
+      'fwld-board--map': _ctx.variant === 'map',
       'fwld-board--in-widget': _ctx.inWidget,
       'fwld-board--slim': _ctx.slim,
       'fwld-board--tight': _ctx.boardWidth > 0 && _ctx.boardWidth < 300
@@ -314,10 +315,11 @@ function render(_ctx, _cache, $props, $setup, $data, $options) {
     texts: _ctx.mapTexts,
     estimated: (_ctx.lists.kVisits || 1) > 1,
     reduced: _ctx.lists.places === false ? _ctx.tr('ReducedDetail') : '',
+    revision: _ctx.listsRevision,
     visits: _ctx.mapVisits,
     onSelect: _ctx.openCountry,
     onMissing: _ctx.onMapMissing
-  }, null, 8, ["style", "title", "window-label", "url", "country", "countries", "regions", "cities", "texts", "estimated", "reduced", "visits", "onSelect", "onMissing"])) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), _ctx.show.countries ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createBlock"])(_component_TopList, {
+  }, null, 8, ["style", "title", "window-label", "url", "country", "countries", "regions", "cities", "texts", "estimated", "reduced", "revision", "visits", "onSelect", "onMissing"])) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), _ctx.show.countries ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createBlock"])(_component_TopList, {
     key: 2,
     title: _ctx.tr('Countries'),
     "window-label": _ctx.windowLabel,
@@ -436,7 +438,7 @@ function render(_ctx, _cache, $props, $setup, $data, $options) {
     feedback: _ctx.feedback || undefined
   }, null, 8, ["id-site", "question", "feedback"])) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true)], 2);
 }
-// CONCATENATED MODULE: ./plugins/FeinwerkLiveDashboard/vue/src/LiveBoard.vue?vue&type=template&id=4798dd8e
+// CONCATENATED MODULE: ./plugins/FeinwerkLiveDashboard/vue/src/LiveBoard.vue?vue&type=template&id=1d43e8e4
 
 // EXTERNAL MODULE: external "CoreHome"
 var external_CoreHome_ = __webpack_require__("19dc");
@@ -553,13 +555,19 @@ function logSpan(gridColumns) {
 }
 /**
  * The map's width in grid columns: one column stays free beside it for the countries list, and the
- * map takes at most 3 (its height is limited, a wider map only adds empty sides).
+ * map takes at most 3 (its height is limited, a wider map only adds empty sides). Two columns are
+ * the map's alone on the board's page; in the map widget (withList) the list stands beside it.
  */
-function mapSpan(gridColumns) {
-  return gridColumns >= 3 ? Math.min(3, gridColumns - 1) : Math.max(1, gridColumns);
+function mapSpan(gridColumns, withList = false) {
+  return gridColumns >= (withList ? 2 : 3) ? Math.min(3, gridColumns - 1) : Math.max(1, gridColumns);
 }
 /** The smallest panel width of the board's grid (board.less .fwld-grid: minmax(280px, 1fr)). */
 const GRID_MIN_COLUMN = 280;
+/**
+ * The same in the map widget (.fwld-board--map): map and countries still read well there, and half
+ * a dashboard has room for both also in a window of 1280 px.
+ */
+const MAP_WIDGET_MIN_COLUMN = 220;
 /**
  * The columns of the board's grid from its width and gap, as repeat(auto-fit, ...) lays them out.
  * Not from the computed grid-template-columns: that also lists the implicit columns of a spanning
@@ -708,6 +716,13 @@ const LOG_FULL_WIDTH = 760;
 function logNarrow(width) {
   return width > 0 && width < LOG_FULL_WIDTH;
 }
+/** The narrow live log's columns for the time and the actions (.fwld-log--narrow in board.less). */
+const LOG_FIXED_WIDTH = 80 + 56;
+/** Country and source need this much; with less beside the icons the actions give way. */
+const LOG_PLACE_WIDTH = 130;
+function logTiny(width, markWidth) {
+  return width > 0 && width - LOG_FIXED_WIDTH - markWidth < LOG_PLACE_WIDTH;
+}
 /** The narrow live log puts its icon places into two rows: the columns that takes. */
 function markColumns(places) {
   return Math.ceil(Math.max(0, places) / 2);
@@ -830,23 +845,28 @@ function formatChange(percent, language) {
     return `${sign}${percent}%`;
   }
 }
+/** from this amount on the cents only take room */
+const WHOLE_AMOUNTS_FROM = 100000;
 /**
- * Money with two decimals and the website's currency symbol where the language puts a currency
- * (Matomo gives the symbol, not the ISO code): the position comes from formatting a dollar amount
- * and swapping its symbol. The language's no-break spaces stay, so the symbol never starts a line
- * of its own in a narrow card.
+ * Money with two decimals (none from 100,000 on) and the website's currency symbol where the
+ * language puts a currency (Matomo gives the symbol, not the ISO code): the position comes from
+ * formatting a dollar amount and swapping its symbol. The language's no-break spaces stay, so the
+ * symbol never starts a line of its own in a narrow card.
  */
 function formatMoney(value, symbol, language) {
+  const digits = Math.abs(value) >= WHOLE_AMOUNTS_FROM ? 0 : 2;
   try {
     const parts = new Intl.NumberFormat(language, {
       style: 'currency',
       currency: 'USD',
       currencyDisplay: 'narrowSymbol',
-      useGrouping: true
+      useGrouping: true,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits
     }).formatToParts(value);
     return parts.map(p => p.type === 'currency' ? symbol : p.value).join('');
   } catch (e) {
-    return `${value.toFixed(2)}\u00a0${symbol}`;
+    return `${value.toFixed(digits)}\u00a0${symbol}`;
   }
 }
 /** How long a visit has lasted: 45 s, 4 min 20 s, 1 h 5 min. */
@@ -1032,6 +1052,8 @@ const FIRST_BACKOFF_MS = 10000;
 const MAX_BACKOFF_MS = 300000;
 /** how long a request may stay open before the poller gives it up */
 const REQUEST_TIMEOUT_MS = 60000;
+/** how long an answer may take before the numbers on the screen no longer count as live */
+const SLOW_ANSWER_MS = 15000;
 /** the wait when an answer names no usable interval: never 0, that would ask again at once */
 const DEFAULT_POLL_SECONDS = 10;
 function initialState() {
@@ -1115,15 +1137,31 @@ function createPoller(deps) {
     const mine = request;
     const sent = deps.fetch((_state$data$version = (_state$data = state.data) === null || _state$data === void 0 ? void 0 : _state$data.version) !== null && _state$data$version !== void 0 ? _state$data$version : '');
     pending = sent;
-    watchdog = deps.setTimer(() => {
-      watchdog = null;
-      if (mine === request && inFlight) {
-        request += 1;
-        sent.abort();
-        settle();
-        failed();
-      }
-    }, REQUEST_TIMEOUT_MS);
+    const guard = (ms, then) => {
+      watchdog = deps.setTimer(() => {
+        watchdog = null;
+        if (mine === request && inFlight) {
+          then();
+        }
+      }, ms);
+    };
+    const expire = () => {
+      request += 1;
+      sent.abort();
+      settle();
+      failed();
+    };
+    if (state.data && !state.error) {
+      guard(SLOW_ANSWER_MS, () => {
+        guard(REQUEST_TIMEOUT_MS - SLOW_ANSWER_MS, expire);
+        emit({
+          error: true
+        });
+      });
+    } else {
+      // no numbers yet, or they are called old already: nothing to take back
+      guard(REQUEST_TIMEOUT_MS, expire);
+    }
     sent.answer.then(answer => {
       if (mine !== request) {
         return;
@@ -1428,41 +1466,43 @@ function sharedMark(storage, idSite) {
   stores[String(idSite)] = stores[String(idSite)] || createMarkStore(storage, idSite);
   return stores[String(idSite)];
 }
-// CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-babel/node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/@vue/cli-plugin-babel/node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist/templateLoader.js??ref--6!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/FeinwerkLiveDashboard/vue/src/FeedbackBar.vue?vue&type=template&id=68899d9e
+// CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-babel/node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/@vue/cli-plugin-babel/node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist/templateLoader.js??ref--6!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/FeinwerkLiveDashboard/vue/src/FeedbackBar.vue?vue&type=template&id=561b979a
 
-const FeedbackBarvue_type_template_id_68899d9e_hoisted_1 = ["title"];
-const FeedbackBarvue_type_template_id_68899d9e_hoisted_2 = ["title", "aria-label", "aria-pressed", "disabled", "onClick"];
-const FeedbackBarvue_type_template_id_68899d9e_hoisted_3 = ["d"];
-const FeedbackBarvue_type_template_id_68899d9e_hoisted_4 = {
+const FeedbackBarvue_type_template_id_561b979a_hoisted_1 = ["title"];
+const FeedbackBarvue_type_template_id_561b979a_hoisted_2 = ["title", "aria-label", "aria-pressed", "disabled", "onClick"];
+const FeedbackBarvue_type_template_id_561b979a_hoisted_3 = ["d"];
+const FeedbackBarvue_type_template_id_561b979a_hoisted_4 = {
   class: "fwld-feedback__thanks",
   role: "status"
 };
-const FeedbackBarvue_type_template_id_68899d9e_hoisted_5 = ["href", "title"];
-const FeedbackBarvue_type_template_id_68899d9e_hoisted_6 = {
+const FeedbackBarvue_type_template_id_561b979a_hoisted_5 = ["href"];
+const FeedbackBarvue_type_template_id_561b979a_hoisted_6 = ["href", "title"];
+const FeedbackBarvue_type_template_id_561b979a_hoisted_7 = {
   viewBox: "0 0 24 24",
   width: "14",
   height: "14",
   "aria-hidden": "true",
   focusable: "false"
 };
-const FeedbackBarvue_type_template_id_68899d9e_hoisted_7 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("circle", {
+const FeedbackBarvue_type_template_id_561b979a_hoisted_8 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("circle", {
   cx: "12",
   cy: "12",
   r: "9"
 }, null, -1);
-const FeedbackBarvue_type_template_id_68899d9e_hoisted_8 = ["d"];
-function FeedbackBarvue_type_template_id_68899d9e_render(_ctx, _cache, $props, $setup, $data, $options) {
+const FeedbackBarvue_type_template_id_561b979a_hoisted_9 = ["d"];
+function FeedbackBarvue_type_template_id_561b979a_render(_ctx, _cache, $props, $setup, $data, $options) {
   return _ctx.feedback.enabled || _ctx.feedback.supportUrl ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("div", {
     key: 0,
     class: Object(external_commonjs_vue_commonjs2_vue_root_Vue_["normalizeClass"])(["fwld-feedback", {
-      'is-voted': _ctx.vote !== ''
+      'is-voted': _ctx.vote !== '',
+      'has-write-link': _ctx.canWrite
     }])
   }, [_ctx.feedback.enabled ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], {
     key: 0
   }, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", {
     class: "fwld-feedback__question",
     title: _ctx.question
-  }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.question), 9, FeedbackBarvue_type_template_id_68899d9e_hoisted_1), (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["renderList"])(_ctx.choices, choice => {
+  }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.question), 9, FeedbackBarvue_type_template_id_561b979a_hoisted_1), (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["renderList"])(_ctx.choices, choice => {
     return Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("button", {
       key: choice,
       type: "button",
@@ -1471,7 +1511,7 @@ function FeedbackBarvue_type_template_id_68899d9e_render(_ctx, _cache, $props, $
       "aria-label": _ctx.label(choice),
       "aria-pressed": _ctx.vote === choice ? 'true' : 'false',
       disabled: _ctx.vote !== '',
-      onClick: $event => _ctx.send(choice)
+      onClick: $event => _ctx.onClick(choice, $event)
     }, [(Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("svg", {
       viewBox: "0 0 24 24",
       width: "14",
@@ -1480,19 +1520,28 @@ function FeedbackBarvue_type_template_id_68899d9e_render(_ctx, _cache, $props, $
       class: Object(external_commonjs_vue_commonjs2_vue_root_Vue_["normalizeClass"])(`fwld-feedback__icon--${choice}`)
     }, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("path", {
       d: _ctx.thumbPath
-    }, null, 8, FeedbackBarvue_type_template_id_68899d9e_hoisted_3)], 2))], 8, FeedbackBarvue_type_template_id_68899d9e_hoisted_2);
-  }), 128)), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", FeedbackBarvue_type_template_id_68899d9e_hoisted_4, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.thanks), 1)], 64)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), _ctx.feedback.supportUrl ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("a", {
+    }, null, 8, FeedbackBarvue_type_template_id_561b979a_hoisted_3)], 2))], 8, FeedbackBarvue_type_template_id_561b979a_hoisted_2);
+  }), 128)), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", FeedbackBarvue_type_template_id_561b979a_hoisted_4, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createTextVNode"])(Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.thanks), 1), _ctx.canWrite ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], {
+    key: 0
+  }, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createTextVNode"])(Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(' ')), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("a", {
+    ref: "write",
+    class: "fwld-feedback__write",
+    href: _ctx.feedback.supportUrl,
+    target: "_blank",
+    rel: "noopener noreferrer"
+  }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.tr('FeedbackThanksDownLink')), 9, FeedbackBarvue_type_template_id_561b979a_hoisted_5)], 64)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true)])], 64)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), _ctx.feedback.supportUrl && !_ctx.canWrite ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("a", {
     key: 1,
+    ref: "support",
     class: "fwld-feedback__support",
     href: _ctx.feedback.supportUrl,
     target: "_blank",
     rel: "noopener noreferrer",
     title: _ctx.tr('SupportTitle')
-  }, [(Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("svg", FeedbackBarvue_type_template_id_68899d9e_hoisted_6, [FeedbackBarvue_type_template_id_68899d9e_hoisted_7, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("path", {
+  }, [(Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("svg", FeedbackBarvue_type_template_id_561b979a_hoisted_7, [FeedbackBarvue_type_template_id_561b979a_hoisted_8, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("path", {
     d: _ctx.helpPath
-  }, null, 8, FeedbackBarvue_type_template_id_68899d9e_hoisted_8)])), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createTextVNode"])(Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.tr('Support')), 1)], 8, FeedbackBarvue_type_template_id_68899d9e_hoisted_5)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true)], 2)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true);
+  }, null, 8, FeedbackBarvue_type_template_id_561b979a_hoisted_9)])), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createTextVNode"])(Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.tr('Support')), 1)], 8, FeedbackBarvue_type_template_id_561b979a_hoisted_6)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true)], 2)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true);
 }
-// CONCATENATED MODULE: ./plugins/FeinwerkLiveDashboard/vue/src/FeedbackBar.vue?vue&type=template&id=68899d9e
+// CONCATENATED MODULE: ./plugins/FeinwerkLiveDashboard/vue/src/FeedbackBar.vue?vue&type=template&id=561b979a
 
 // CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-typescript/node_modules/cache-loader/dist/cjs.js??ref--15-0!./node_modules/babel-loader/lib!./node_modules/@vue/cli-plugin-typescript/node_modules/ts-loader??ref--15-2!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/FeinwerkLiveDashboard/vue/src/FeedbackBar.vue?vue&type=script&lang=ts
 
@@ -1556,7 +1605,11 @@ function storedVote(topic, version) {
       if (this.vote === '') {
         return '';
       }
-      return this.vote === 'up' ? this.tr('FeedbackThanks') : this.tr('FeedbackThanksDown');
+      // "What is missing?" only with the link to write to
+      return this.canWrite ? this.tr('FeedbackThanksDown') : this.tr('FeedbackThanks');
+    },
+    canWrite() {
+      return this.feedback.enabled && this.vote === 'down' && this.feedback.supportUrl !== '';
     }
   },
   methods: {
@@ -1565,6 +1618,18 @@ function storedVote(topic, version) {
     },
     label(choice) {
       return choice === 'up' ? this.tr('FeedbackYes') : this.tr('FeedbackNo');
+    },
+    /** by keyboard or screen reader the focus goes on: the thumb is gone after the vote */
+    onClick(vote, event) {
+      this.send(vote);
+      if (event.detail === 0) {
+        this.$nextTick(() => {
+          const link = this.$refs.write || this.$refs.support;
+          if (link) {
+            link.focus();
+          }
+        });
+      }
     },
     send(vote) {
       this.vote = vote;
@@ -1596,7 +1661,7 @@ function storedVote(topic, version) {
 
 
 
-FeedbackBarvue_type_script_lang_ts.render = FeedbackBarvue_type_template_id_68899d9e_render
+FeedbackBarvue_type_script_lang_ts.render = FeedbackBarvue_type_template_id_561b979a_render
 
 /* harmony default export */ var FeedbackBar = (FeedbackBarvue_type_script_lang_ts);
 // CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-babel/node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/@vue/cli-plugin-babel/node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist/templateLoader.js??ref--6!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/FeinwerkLiveDashboard/vue/src/GoalsPanel.vue?vue&type=template&id=1481731e
@@ -1837,78 +1902,79 @@ Placeholdervue_type_script_lang_ts.render = Placeholdervue_type_template_id_05a0
 GoalsPanelvue_type_script_lang_ts.render = GoalsPanelvue_type_template_id_1481731e_render
 
 /* harmony default export */ var GoalsPanel = (GoalsPanelvue_type_script_lang_ts);
-// CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-babel/node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/@vue/cli-plugin-babel/node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist/templateLoader.js??ref--6!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/FeinwerkLiveDashboard/vue/src/LiveMap.vue?vue&type=template&id=cd229e9e
+// CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-babel/node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/@vue/cli-plugin-babel/node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist/templateLoader.js??ref--6!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/FeinwerkLiveDashboard/vue/src/LiveMap.vue?vue&type=template&id=4c5dd04e
 
-const LiveMapvue_type_template_id_cd229e9e_hoisted_1 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_1 = {
   key: 0,
   class: "fwld-panel fwld-map"
 };
-const LiveMapvue_type_template_id_cd229e9e_hoisted_2 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_2 = {
   class: "fwld-panel__head"
 };
-const LiveMapvue_type_template_id_cd229e9e_hoisted_3 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_3 = {
   class: "fwld-panel__title"
 };
-const LiveMapvue_type_template_id_cd229e9e_hoisted_4 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_4 = {
   class: "fwld-panel__window"
 };
-const LiveMapvue_type_template_id_cd229e9e_hoisted_5 = ["title"];
-const LiveMapvue_type_template_id_cd229e9e_hoisted_6 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_5 = ["title"];
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_6 = {
   class: "fwld-panel__controls"
 };
-const LiveMapvue_type_template_id_cd229e9e_hoisted_7 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_7 = {
   key: 0,
   class: "fwld-map__heading"
 };
-const LiveMapvue_type_template_id_cd229e9e_hoisted_8 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_8 = {
   key: 1,
   class: "fwld-map__heading"
 };
-const LiveMapvue_type_template_id_cd229e9e_hoisted_9 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_9 = {
   key: 2,
   class: "fwld-panel__empty"
 };
-const LiveMapvue_type_template_id_cd229e9e_hoisted_10 = ["viewBox", "aria-label"];
-const LiveMapvue_type_template_id_cd229e9e_hoisted_11 = ["d"];
-const LiveMapvue_type_template_id_cd229e9e_hoisted_12 = ["d", "data-iso"];
-const LiveMapvue_type_template_id_cd229e9e_hoisted_13 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_10 = ["viewBox", "aria-label"];
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_11 = ["d"];
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_12 = ["d", "data-iso"];
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_13 = {
   key: 0
 };
-const LiveMapvue_type_template_id_cd229e9e_hoisted_14 = ["cx", "cy", "r"];
-const LiveMapvue_type_template_id_cd229e9e_hoisted_15 = ["x", "y", "text-anchor", "font-size", "stroke-width"];
-const LiveMapvue_type_template_id_cd229e9e_hoisted_16 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_14 = ["cx", "cy", "r"];
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_15 = ["x", "y", "text-anchor", "font-size", "stroke-width"];
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_16 = {
   key: 4,
   class: "fwld-map__legend"
 };
-const LiveMapvue_type_template_id_cd229e9e_hoisted_17 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_17 = {
   key: 0,
   class: "fwld-map__key"
 };
-const LiveMapvue_type_template_id_cd229e9e_hoisted_18 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_18 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", {
   class: "fwld-map__scale",
   "aria-hidden": "true"
 }, null, -1);
-const LiveMapvue_type_template_id_cd229e9e_hoisted_19 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_19 = {
   class: "fwld-map__key"
 };
-const LiveMapvue_type_template_id_cd229e9e_hoisted_20 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_20 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", {
   class: "fwld-map__dot",
   "aria-hidden": "true"
 }, null, -1);
-const LiveMapvue_type_template_id_cd229e9e_hoisted_21 = {
+const LiveMapvue_type_template_id_4c5dd04e_hoisted_21 = {
   key: 1
 };
-function LiveMapvue_type_template_id_cd229e9e_render(_ctx, _cache, $props, $setup, $data, $options) {
-  return _ctx.world ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("section", LiveMapvue_type_template_id_cd229e9e_hoisted_1, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("header", LiveMapvue_type_template_id_cd229e9e_hoisted_2, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("h4", LiveMapvue_type_template_id_cd229e9e_hoisted_3, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.title), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", LiveMapvue_type_template_id_cd229e9e_hoisted_4, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.windowLabel), 1), _ctx.estimated ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("span", {
+function LiveMapvue_type_template_id_4c5dd04e_render(_ctx, _cache, $props, $setup, $data, $options) {
+  var _ctx$texts$legend, _ctx$texts$legend2;
+  return _ctx.world ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("section", LiveMapvue_type_template_id_4c5dd04e_hoisted_1, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("header", LiveMapvue_type_template_id_4c5dd04e_hoisted_2, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("h4", LiveMapvue_type_template_id_4c5dd04e_hoisted_3, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.title), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", LiveMapvue_type_template_id_4c5dd04e_hoisted_4, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.windowLabel), 1), _ctx.estimated ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("span", {
     key: 0,
     class: "fwld-panel__note",
     title: _ctx.texts.estimatedHelp
-  }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.texts.estimated), 9, LiveMapvue_type_template_id_cd229e9e_hoisted_5)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("div", LiveMapvue_type_template_id_cd229e9e_hoisted_6, [_ctx.country !== '' ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("button", {
+  }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.texts.estimated), 9, LiveMapvue_type_template_id_4c5dd04e_hoisted_5)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("div", LiveMapvue_type_template_id_4c5dd04e_hoisted_6, [_ctx.country !== '' ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("button", {
     key: 0,
     type: "button",
     class: "fwld-map__world",
     onClick: _cache[0] || (_cache[0] = $event => _ctx.$emit('select', ''))
-  }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.texts.world), 1)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true)])]), _ctx.country !== '' && _ctx.heading ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("div", LiveMapvue_type_template_id_cd229e9e_hoisted_7, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heading), 1)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), _ctx.regionsNote ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("div", LiveMapvue_type_template_id_cd229e9e_hoisted_8, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.regionsNote), 1)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), _ctx.missing ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("p", LiveMapvue_type_template_id_cd229e9e_hoisted_9, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.texts.noMap), 1)) : _ctx.shown ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("svg", {
+  }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.texts.world), 1)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true)])]), _ctx.country !== '' && _ctx.heading ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("div", LiveMapvue_type_template_id_4c5dd04e_hoisted_7, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heading), 1)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), _ctx.regionsNote ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("div", LiveMapvue_type_template_id_4c5dd04e_hoisted_8, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.regionsNote), 1)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), _ctx.missing ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("p", LiveMapvue_type_template_id_4c5dd04e_hoisted_9, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.texts.noMap), 1)) : _ctx.shown ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("svg", {
     key: 3,
     ref: "svg",
     class: Object(external_commonjs_vue_commonjs2_vue_root_Vue_["normalizeClass"])(["fwld-map__svg", _ctx.countryMap ? 'fwld-map__svg--country' : 'fwld-map__svg--world']),
@@ -1922,7 +1988,7 @@ function LiveMapvue_type_template_id_cd229e9e_render(_ctx, _cache, $props, $setu
       key: `context:${index}`,
       d: area.d,
       class: "fwld-map__context"
-    }, null, 8, LiveMapvue_type_template_id_cd229e9e_hoisted_11);
+    }, null, 8, LiveMapvue_type_template_id_4c5dd04e_hoisted_11);
   }), 128)), (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["renderList"])(_ctx.areas, area => {
     return Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("path", {
       key: area.key,
@@ -1934,7 +2000,7 @@ function LiveMapvue_type_template_id_cd229e9e_render(_ctx, _cache, $props, $setu
       style: Object(external_commonjs_vue_commonjs2_vue_root_Vue_["normalizeStyle"])(area.opacity > 0 ? {
         fillOpacity: area.opacity
       } : undefined)
-    }, [area.title ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("title", LiveMapvue_type_template_id_cd229e9e_hoisted_13, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(area.title), 1)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true)], 14, LiveMapvue_type_template_id_cd229e9e_hoisted_12);
+    }, [area.title ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("title", LiveMapvue_type_template_id_4c5dd04e_hoisted_13, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(area.title), 1)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true)], 14, LiveMapvue_type_template_id_4c5dd04e_hoisted_12);
   }), 128)), (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["renderList"])(_ctx.bubbles, bubble => {
     return Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("circle", {
       key: bubble.key,
@@ -1942,7 +2008,7 @@ function LiveMapvue_type_template_id_cd229e9e_render(_ctx, _cache, $props, $setu
       cx: bubble.x,
       cy: bubble.y,
       r: bubble.r
-    }, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("title", null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(bubble.title), 1)], 8, LiveMapvue_type_template_id_cd229e9e_hoisted_14);
+    }, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("title", null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(bubble.title), 1)], 8, LiveMapvue_type_template_id_4c5dd04e_hoisted_14);
   }), 128)), (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["renderList"])(_ctx.labels, label => {
     return Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("text", {
       key: `label:${label.key}`,
@@ -1952,12 +2018,12 @@ function LiveMapvue_type_template_id_cd229e9e_render(_ctx, _cache, $props, $setu
       "text-anchor": label.anchor,
       "font-size": label.size,
       "stroke-width": label.halo
-    }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(label.text), 9, LiveMapvue_type_template_id_cd229e9e_hoisted_15);
-  }), 128))], 10, LiveMapvue_type_template_id_cd229e9e_hoisted_10)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), _ctx.legendShown ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("div", LiveMapvue_type_template_id_cd229e9e_hoisted_16, [_ctx.countryMap ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], {
+    }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(label.text), 9, LiveMapvue_type_template_id_4c5dd04e_hoisted_15);
+  }), 128))], 10, LiveMapvue_type_template_id_4c5dd04e_hoisted_10)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), _ctx.legendShown ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("div", LiveMapvue_type_template_id_4c5dd04e_hoisted_16, [_ctx.countryMap ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], {
     key: 0
-  }, [!_ctx.wholeCountry ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("span", LiveMapvue_type_template_id_cd229e9e_hoisted_17, [LiveMapvue_type_template_id_cd229e9e_hoisted_18, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.texts.legend), 1)])) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", LiveMapvue_type_template_id_cd229e9e_hoisted_19, [LiveMapvue_type_template_id_cd229e9e_hoisted_20, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.texts.legendCities), 1)])], 64)) : (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("span", LiveMapvue_type_template_id_cd229e9e_hoisted_21, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.texts.hint), 1))])) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true)])) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true);
+  }, [!_ctx.wholeCountry ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("span", LiveMapvue_type_template_id_4c5dd04e_hoisted_17, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])((_ctx$texts$legend = _ctx.texts.legend) === null || _ctx$texts$legend === void 0 ? void 0 : _ctx$texts$legend[0]), 1), LiveMapvue_type_template_id_4c5dd04e_hoisted_18, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])((_ctx$texts$legend2 = _ctx.texts.legend) === null || _ctx$texts$legend2 === void 0 ? void 0 : _ctx$texts$legend2[1]), 1)])) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", LiveMapvue_type_template_id_4c5dd04e_hoisted_19, [LiveMapvue_type_template_id_4c5dd04e_hoisted_20, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.texts.legendCities), 1)])], 64)) : (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("span", LiveMapvue_type_template_id_4c5dd04e_hoisted_21, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.failed ? _ctx.texts.notLoaded : _ctx.texts.hint), 1))])) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true)])) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true);
 }
-// CONCATENATED MODULE: ./plugins/FeinwerkLiveDashboard/vue/src/LiveMap.vue?vue&type=template&id=cd229e9e
+// CONCATENATED MODULE: ./plugins/FeinwerkLiveDashboard/vue/src/LiveMap.vue?vue&type=template&id=4c5dd04e
 
 // CONCATENATED MODULE: ./plugins/FeinwerkLiveDashboard/vue/src/countryCodes.ts
 /*!
@@ -2398,31 +2464,13 @@ function unitsPerPixel(viewWidth, viewHeight, boxWidth, boxHeight) {
   return Math.max(viewWidth / boxWidth, viewHeight / boxHeight);
 }
 /**
- * Where a city's name goes: right of its bubble, or left of it (text-anchor end) where it would
- * leave the map; when it fits on neither side, the side with more room. The width is estimated
- * (0.6 of the font size per letter): enough for that.
- */
-function labelAt(x, r, text, size, perPixel, mapWidth) {
-  const gap = 4 * perPixel;
-  const width = text.length * size * 0.6 * perPixel;
-  const right = mapWidth - (x + r + gap);
-  const left = x - r - gap;
-  return width > right && left > right ? {
-    x: x - r - gap,
-    anchor: 'end',
-    width
-  } : {
-    x: x + r + gap,
-    anchor: 'start',
-    width
-  };
-}
-/**
  * Names for the biggest cities first (the list comes sorted by visits); a name that would cover one
- * already placed is left out, so names never overlap. It goes to the side where it covers no other
- * bubble, if there is one. At most max names.
+ * already placed is left out, so names never overlap. It goes right of its bubble, left of it or
+ * above it, wherever it fits on the map and covers the fewest other bubbles; a name that fits
+ * nowhere, would cover more than one or a bigger one (it would read as that city's name) is left
+ * out too, the tooltip of its bubble has it. At most max names.
  */
-function placeLabels(bubbles, size, perPixel, mapWidth, max) {
+function placeLabels(bubbles, size, perPixel, map, max) {
   const boxes = [];
   const placed = [];
   const meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -2430,47 +2478,49 @@ function placeLabels(bubbles, size, perPixel, mapWidth, max) {
     if (placed.length >= max) {
       return;
     }
-    const at = labelAt(b.x, b.r, b.name, size, perPixel, mapWidth);
+    // estimated, 0.6 of the font size per letter: enough to keep names apart
+    const width = b.name.length * size * 0.6 * perPixel;
     const height = size * perPixel;
-    const y = b.y + 0.35 * height;
-    const boxOf = (x, anchor) => ({
-      x: anchor === 'start' ? x : x - at.width,
-      y: y - height * 0.8,
-      w: at.width,
-      h: height
-    });
-    const left = b.x - b.r - 4 * perPixel;
-    const sides = [{
-      x: at.x,
-      anchor: at.anchor,
-      box: boxOf(at.x, at.anchor)
-    }];
-    if (at.anchor === 'start' && left >= at.width) {
-      sides.push({
-        x: left,
-        anchor: 'end',
-        box: boxOf(left, 'end')
-      });
-    }
-    const free = sides.filter(({
-      box
-    }) => !boxes.some(o => meet(box, o)));
-    const clear = free.find(({
-      box
-    }) => !bubbles.some(o => o !== b && meet(box, {
-      x: o.x - o.r,
-      y: o.y - o.r,
-      w: 2 * o.r,
-      h: 2 * o.r
-    })));
-    const side = clear || free[0];
-    if (side) {
-      boxes.push(side.box);
+    const beside = b.y + 0.35 * height;
+    const spot = (x, y, anchor) => {
+      const shift = {
+        start: 0,
+        middle: width / 2,
+        end: width
+      }[anchor];
+      const box = {
+        x: x - shift,
+        y: y - height * 0.8,
+        w: width,
+        h: height
+      };
+      const covered = bubbles.filter(o => o !== b && meet(box, {
+        x: o.x - o.r,
+        y: o.y - o.r,
+        w: 2 * o.r,
+        h: 2 * o.r
+      }));
+      return {
+        x,
+        y,
+        anchor,
+        box,
+        covered: covered.length,
+        bigger: covered.some(o => o.r > b.r)
+      };
+    };
+    const [best] = [spot(b.x + b.r + 4 * perPixel, beside, 'start'), spot(b.x - b.r - 4 * perPixel, beside, 'end'), spot(b.x, b.y - b.r - 3 * perPixel, 'middle')].filter(({
+      box,
+      covered,
+      bigger
+    }) => covered <= 1 && !bigger && box.x >= 0 && box.x + box.w <= map.width && box.y >= 0 && box.y + box.h <= map.height && !boxes.some(o => meet(box, o))).sort((one, other) => one.covered - other.covered);
+    if (best) {
+      boxes.push(best.box);
       placed.push({
         key: b.key,
-        x: side.x,
-        y,
-        anchor: side.anchor,
+        x: best.x,
+        y: best.y,
+        anchor: best.anchor,
         text: b.name
       });
     }
@@ -2485,28 +2535,41 @@ function placeLabels(bubbles, size, perPixel, mapWidth, max) {
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
 
+
+/** how long a country's map may take before the world map stands in for it */
+const MAP_WAIT_MS = 3000;
 // one request per page, however many boards and widgets show the map; a file that did not arrive
 // is asked for again the next time it is needed
 const loads = {};
 function getText(url) {
+  // a request that hangs would keep the file from being asked for again
+  const abortController = new AbortController();
+  const timer = setTimeout(() => abortController.abort(), REQUEST_TIMEOUT_MS);
   return fetch(url, {
-    credentials: 'same-origin'
+    credentials: 'same-origin',
+    signal: abortController.signal
   }).then(r => {
-    if (r.status >= 500) {
+    if (r.status === 404 || r.status === 410) {
+      return '';
+    }
+    if (!r.ok) {
       throw new Error(`HTTP ${r.status}`);
     }
-    return r.ok ? r.text() : '';
-  });
+    return r.text();
+  }).finally(() => clearTimeout(timer));
 }
-/** Matomo's world map, parsed; null without a URL, on a failed request or an unusable file. */
+/**
+ * A map of Matomo, parsed; null without a URL and when Matomo lacks the file or it is unusable.
+ * Rejects when the request failed: asked again later, the map may come.
+ */
 function loadWorldMap(url, get = getText) {
   if (!url) {
     return Promise.resolve(null);
   }
   if (!loads[url]) {
-    loads[url] = get(url).then(parseWorldMap).catch(() => {
+    loads[url] = get(url).then(parseWorldMap).catch(e => {
       delete loads[url];
-      return null;
+      throw e;
     });
   }
   return loads[url];
@@ -2573,6 +2636,11 @@ const round = n => Math.round(n * 100) / 100;
       type: String,
       default: ''
     },
+    /** changes with every new count of the lists: the time to ask again for a map that failed */
+    revision: {
+      type: String,
+      default: ''
+    },
     /** "Bayern: 6 visits" */
     visits: {
       type: Function,
@@ -2584,8 +2652,14 @@ const round = n => Math.round(n * 100) / 100;
     return {
       world: null,
       countryMap: null,
+      /** the country countryMap shows: the last one while the next one's map is on its way */
+      mapCode: '',
       /** Matomo has no map of the open country */
       missing: false,
+      /** the open country's map failed or takes long: the world map stands in for it */
+      failed: false,
+      /** runs while the open country's map is on its way */
+      waiting: undefined,
       /** the drawn box in pixels: keeps bubbles and names the same size on every map */
       drawnWidth: 0,
       drawnHeight: 0,
@@ -2597,13 +2671,18 @@ const round = n => Math.round(n * 100) / 100;
       return this.country.toLowerCase();
     },
     shown() {
-      return this.code === '' ? this.world : this.countryMap;
+      return this.code === '' || this.failed && !this.countryMap ? this.world : this.countryMap;
+    },
+    /** heading, shades and cities belong to the map on the screen */
+    drawnCode() {
+      return this.countryMap ? this.mapCode : this.code;
     },
     countryRow() {
-      return this.countries.find(row => row.code.toLowerCase() === this.code);
+      return this.countries.find(row => row.code.toLowerCase() === this.drawnCode);
     },
     heading() {
-      return this.countryRow ? this.countryRow.title : '';
+      // the world map standing in for a country is not that country
+      return this.countryRow && this.shown !== this.world ? this.countryRow.title : '';
     },
     unitsPerPixel() {
       if (!this.shown) {
@@ -2673,7 +2752,7 @@ const round = n => Math.round(n * 100) / 100;
      * would take them all)
      */
     knownRegions() {
-      return this.regions.filter(r => r.country.toLowerCase() === this.code && r.count > 0 && r.region !== '');
+      return this.regions.filter(r => r.country.toLowerCase() === this.drawnCode && r.count > 0 && r.region !== '');
     },
     /** visits in the open country, none in a region its map knows: shade it as a whole */
     wholeCountry() {
@@ -2700,7 +2779,7 @@ const round = n => Math.round(n * 100) / 100;
         legend,
         hint
       } = this.texts;
-      return !this.missing && !!(legend || hint) && !(this.countryMap && this.reduced);
+      return !!this.shown && !this.missing && !!(legend || hint) && !(this.countryMap && this.reduced);
     },
     /** the box of the open country's regions: a city stored with a place outside it is left out */
     countryBox() {
@@ -2713,7 +2792,7 @@ const round = n => Math.round(n * 100) / 100;
       if (!map || !box || this.code === '') {
         return [];
       }
-      const cities = this.cities.filter(c => c.country.toLowerCase() === this.code && Number.isFinite(c.lat) && Number.isFinite(c.lon));
+      const cities = this.cities.filter(c => c.country.toLowerCase() === this.drawnCode && Number.isFinite(c.lat) && Number.isFinite(c.lon));
       const max = Math.max(0, ...cities.map(c => c.count));
       // the big ones first, so the small ones stay on top and can be pointed at
       return [...cities].sort((a, b) => b.count - a.count).map(city => {
@@ -2730,9 +2809,12 @@ const round = n => Math.round(n * 100) / 100;
     },
     labels() {
       const upp = this.unitsPerPixel;
-      const width = this.shown ? this.shown.view.width : 0;
       // the bubbles come biggest first; names that would overlap give way
-      return placeLabels(this.bubbles, LABEL_PX, upp, width, MAX_LABELS).map(label => ({
+      const map = this.shown ? this.shown.view : {
+        width: 0,
+        height: 0
+      };
+      return placeLabels(this.bubbles, LABEL_PX, upp, map, MAX_LABELS).map(label => ({
         key: label.key,
         x: round(label.x),
         y: round(label.y),
@@ -2746,25 +2828,43 @@ const round = n => Math.round(n * 100) / 100;
   watch: {
     country() {
       this.loadCountry();
+    },
+    revision() {
+      if (!this.world) {
+        this.loadWorld();
+      } else if (this.failed) {
+        this.loadCountry();
+      }
     }
   },
   mounted() {
-    loadWorldMap(this.url).then(world => {
-      this.world = world;
-      this.loadCountry();
-    });
+    this.loadWorld();
   },
   beforeUnmount() {
+    clearTimeout(this.waiting);
     if (this.observer) {
       this.observer.disconnect();
     }
   },
   methods: {
-    /** The open country's map; the one shown stays until the next is there (no flicker). */
+    loadWorld() {
+      loadWorldMap(this.url).then(world => {
+        if (world && !this.world) {
+          this.world = world;
+          this.loadCountry();
+        }
+      }, () => undefined);
+    },
+    /**
+     * The open country's map; the one shown stays for a moment until the next is there (no
+     * flicker), then the world map stands in.
+     */
     loadCountry() {
+      clearTimeout(this.waiting);
       const code = iso3(this.code);
       if (this.code === '' || code === '' || !this.world) {
         this.countryMap = null;
+        this.failed = false;
         this.missing = this.code !== '' && code === '' && this.world !== null;
         if (this.missing) {
           this.$emit('missing', this.code);
@@ -2773,16 +2873,32 @@ const round = n => Math.round(n * 100) / 100;
         return;
       }
       const requested = this.code;
+      const standIn = () => {
+        this.countryMap = null;
+        this.failed = true;
+        this.missing = false;
+        this.$nextTick(() => this.observe());
+      };
+      this.missing = false;
+      this.waiting = setTimeout(standIn, MAP_WAIT_MS);
       loadWorldMap(this.url.replace(/world\.svg$/, `${code}.svg`)).then(map => {
         if (requested !== this.code) {
           return;
         }
+        clearTimeout(this.waiting);
         this.countryMap = map;
+        this.mapCode = requested;
+        this.failed = false;
         this.missing = map === null;
         if (this.missing) {
           this.$emit('missing', requested);
         }
         this.$nextTick(() => this.observe());
+      }, () => {
+        if (requested === this.code) {
+          clearTimeout(this.waiting);
+          standIn();
+        }
       });
     },
     observe() {
@@ -2802,12 +2918,15 @@ const round = n => Math.round(n * 100) / 100;
     },
     /** On the world map a click on a country opens it. */
     onClick(event) {
-      if (this.code !== '') {
+      if (this.shown !== this.world) {
         return;
       }
       const place = event.target.closest('[data-iso]');
       const code = place ? iso2(place.getAttribute('data-iso') || '') : '';
-      if (code !== '') {
+      if (code !== '' && code === this.code) {
+        // open already, but its map failed: the board would see no change
+        this.loadCountry();
+      } else if (code !== '') {
         this.$emit('select', code);
       }
     }
@@ -2819,78 +2938,72 @@ const round = n => Math.round(n * 100) / 100;
 
 
 
-LiveMapvue_type_script_lang_ts.render = LiveMapvue_type_template_id_cd229e9e_render
+LiveMapvue_type_script_lang_ts.render = LiveMapvue_type_template_id_4c5dd04e_render
 
 /* harmony default export */ var LiveMap = (LiveMapvue_type_script_lang_ts);
-// CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-babel/node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/@vue/cli-plugin-babel/node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist/templateLoader.js??ref--6!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/FeinwerkLiveDashboard/vue/src/LiveLog.vue?vue&type=template&id=fb030824
+// CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-babel/node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/@vue/cli-plugin-babel/node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist/templateLoader.js??ref--6!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/FeinwerkLiveDashboard/vue/src/LiveLog.vue?vue&type=template&id=5235e6f0
 
-const LiveLogvue_type_template_id_fb030824_hoisted_1 = {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_1 = {
   class: "fwld-panel__head"
 };
-const LiveLogvue_type_template_id_fb030824_hoisted_2 = {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_2 = {
   class: "fwld-panel__title"
 };
-const LiveLogvue_type_template_id_fb030824_hoisted_3 = {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_3 = {
   key: 0,
   class: "fwld-log__scroll"
 };
-const LiveLogvue_type_template_id_fb030824_hoisted_4 = {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_4 = {
   class: "fwld-log__table"
 };
-const LiveLogvue_type_template_id_fb030824_hoisted_5 = {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_5 = {
   key: 0
 };
-const LiveLogvue_type_template_id_fb030824_hoisted_6 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_6 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
   class: "fwld-log__col-time"
 }, null, -1);
-const LiveLogvue_type_template_id_fb030824_hoisted_7 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", null, null, -1);
-const LiveLogvue_type_template_id_fb030824_hoisted_8 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_7 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", null, null, -1);
+const LiveLogvue_type_template_id_5235e6f0_hoisted_8 = {
+  key: 0,
   class: "fwld-log__col-num"
-}, null, -1);
-const LiveLogvue_type_template_id_fb030824_hoisted_9 = {
+};
+const LiveLogvue_type_template_id_5235e6f0_hoisted_9 = {
   key: 1
 };
-const LiveLogvue_type_template_id_fb030824_hoisted_10 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_10 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
   class: "fwld-log__col-time"
 }, null, -1);
-const LiveLogvue_type_template_id_fb030824_hoisted_11 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_11 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
   class: "fwld-log__col-duration"
 }, null, -1);
-const LiveLogvue_type_template_id_fb030824_hoisted_12 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_12 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
   class: "fwld-log__col-country"
 }, null, -1);
-const LiveLogvue_type_template_id_fb030824_hoisted_13 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_13 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
   class: "fwld-log__col-source"
 }, null, -1);
-const LiveLogvue_type_template_id_fb030824_hoisted_14 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_14 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
   class: "fwld-log__col-device"
 }, null, -1);
-const LiveLogvue_type_template_id_fb030824_hoisted_15 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", null, null, -1);
-const LiveLogvue_type_template_id_fb030824_hoisted_16 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_15 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", null, null, -1);
+const LiveLogvue_type_template_id_5235e6f0_hoisted_16 = /*#__PURE__*/Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
   class: "fwld-log__col-num"
 }, null, -1);
-const LiveLogvue_type_template_id_fb030824_hoisted_17 = {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_17 = {
   key: 2
 };
-const LiveLogvue_type_template_id_fb030824_hoisted_18 = {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_18 = {
   scope: "col"
 };
-const LiveLogvue_type_template_id_fb030824_hoisted_19 = {
-  class: "fwld-log__line"
-};
-const LiveLogvue_type_template_id_fb030824_hoisted_20 = {
-  class: "fwld-log__line"
-};
-const LiveLogvue_type_template_id_fb030824_hoisted_21 = {
+const LiveLogvue_type_template_id_5235e6f0_hoisted_19 = ["title"];
+const LiveLogvue_type_template_id_5235e6f0_hoisted_20 = ["title"];
+const LiveLogvue_type_template_id_5235e6f0_hoisted_21 = {
   scope: "col"
 };
-const _hoisted_22 = {
-  class: "fwld-log__line"
-};
-const _hoisted_23 = {
-  class: "fwld-log__line"
-};
+const _hoisted_22 = ["title"];
+const _hoisted_23 = ["title"];
 const _hoisted_24 = {
+  key: 0,
   scope: "col",
   class: "fwld-log__num"
 };
@@ -2942,6 +3055,7 @@ const _hoisted_40 = {
   class: "fwld-log__line fwld-log__sub"
 };
 const _hoisted_41 = {
+  key: 0,
   class: "fwld-log__num"
 };
 const _hoisted_42 = {
@@ -2966,22 +3080,34 @@ const _hoisted_52 = {
   key: 2,
   class: "fwld-panel__empty"
 };
-function LiveLogvue_type_template_id_fb030824_render(_ctx, _cache, $props, $setup, $data, $options) {
+function LiveLogvue_type_template_id_5235e6f0_render(_ctx, _cache, $props, $setup, $data, $options) {
   const _component_Placeholder = Object(external_commonjs_vue_commonjs2_vue_root_Vue_["resolveComponent"])("Placeholder");
   return Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("section", {
     class: Object(external_commonjs_vue_commonjs2_vue_root_Vue_["normalizeClass"])(["fwld-panel fwld-log", {
       'fwld-log--narrow': _ctx.narrow
     }])
-  }, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("header", LiveLogvue_type_template_id_fb030824_hoisted_1, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("h4", LiveLogvue_type_template_id_fb030824_hoisted_2, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.title), 1)]), _ctx.rows.length ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("div", LiveLogvue_type_template_id_fb030824_hoisted_3, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("table", LiveLogvue_type_template_id_fb030824_hoisted_4, [_ctx.narrow ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("colgroup", LiveLogvue_type_template_id_fb030824_hoisted_5, [LiveLogvue_type_template_id_fb030824_hoisted_6, LiveLogvue_type_template_id_fb030824_hoisted_7, LiveLogvue_type_template_id_fb030824_hoisted_8, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
+  }, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("header", LiveLogvue_type_template_id_5235e6f0_hoisted_1, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("h4", LiveLogvue_type_template_id_5235e6f0_hoisted_2, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.title), 1)]), _ctx.rows.length ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("div", LiveLogvue_type_template_id_5235e6f0_hoisted_3, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("table", LiveLogvue_type_template_id_5235e6f0_hoisted_4, [_ctx.narrow ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("colgroup", LiveLogvue_type_template_id_5235e6f0_hoisted_5, [LiveLogvue_type_template_id_5235e6f0_hoisted_6, LiveLogvue_type_template_id_5235e6f0_hoisted_7, !_ctx.tiny ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("col", LiveLogvue_type_template_id_5235e6f0_hoisted_8)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("col", {
     style: Object(external_commonjs_vue_commonjs2_vue_root_Vue_["normalizeStyle"])({
       width: `${_ctx.markWidth}px`
     })
-  }, null, 4)])) : (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("colgroup", LiveLogvue_type_template_id_fb030824_hoisted_9, [LiveLogvue_type_template_id_fb030824_hoisted_10, LiveLogvue_type_template_id_fb030824_hoisted_11, LiveLogvue_type_template_id_fb030824_hoisted_12, LiveLogvue_type_template_id_fb030824_hoisted_13, LiveLogvue_type_template_id_fb030824_hoisted_14, LiveLogvue_type_template_id_fb030824_hoisted_15, LiveLogvue_type_template_id_fb030824_hoisted_16, (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["renderList"])(_ctx.shownIcons, icon => {
+  }, null, 4)])) : (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("colgroup", LiveLogvue_type_template_id_5235e6f0_hoisted_9, [LiveLogvue_type_template_id_5235e6f0_hoisted_10, LiveLogvue_type_template_id_5235e6f0_hoisted_11, LiveLogvue_type_template_id_5235e6f0_hoisted_12, LiveLogvue_type_template_id_5235e6f0_hoisted_13, LiveLogvue_type_template_id_5235e6f0_hoisted_14, LiveLogvue_type_template_id_5235e6f0_hoisted_15, LiveLogvue_type_template_id_5235e6f0_hoisted_16, (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["renderList"])(_ctx.shownIcons, icon => {
     return Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("col", {
       key: icon.key,
       class: "fwld-log__col-icon"
     });
-  }), 128))])), _ctx.narrow ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("thead", LiveLogvue_type_template_id_fb030824_hoisted_17, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("tr", null, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", LiveLogvue_type_template_id_fb030824_hoisted_18, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", LiveLogvue_type_template_id_fb030824_hoisted_19, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.time), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", LiveLogvue_type_template_id_fb030824_hoisted_20, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.duration), 1)]), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", LiveLogvue_type_template_id_fb030824_hoisted_21, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", _hoisted_22, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.country), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", _hoisted_23, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.source), 1)]), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_24, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.actions), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_25, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", _hoisted_26, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.marks), 1)])])])) : (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("thead", _hoisted_27, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("tr", null, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_28, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.time), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_29, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.duration), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_30, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.country), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_31, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.source), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_32, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.device), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_33, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.page), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_34, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.actions), 1), (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["renderList"])(_ctx.shownIcons, icon => {
+  }), 128))])), _ctx.narrow ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("thead", LiveLogvue_type_template_id_5235e6f0_hoisted_17, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("tr", null, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", LiveLogvue_type_template_id_5235e6f0_hoisted_18, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", {
+    class: "fwld-log__line",
+    title: _ctx.heads.time
+  }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.time), 9, LiveLogvue_type_template_id_5235e6f0_hoisted_19), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", {
+    class: "fwld-log__line",
+    title: _ctx.heads.duration
+  }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.duration), 9, LiveLogvue_type_template_id_5235e6f0_hoisted_20)]), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", LiveLogvue_type_template_id_5235e6f0_hoisted_21, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", {
+    class: "fwld-log__line",
+    title: _ctx.heads.country
+  }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.country), 9, _hoisted_22), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", {
+    class: "fwld-log__line",
+    title: _ctx.heads.source
+  }, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.source), 9, _hoisted_23)]), !_ctx.tiny ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("th", _hoisted_24, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.actions), 1)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_25, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", _hoisted_26, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.marks), 1)])])])) : (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("thead", _hoisted_27, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("tr", null, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_28, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.time), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_29, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.duration), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_30, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.country), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_31, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.source), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_32, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.device), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_33, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.page), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("th", _hoisted_34, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.heads.actions), 1), (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["renderList"])(_ctx.shownIcons, icon => {
     return Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("th", {
       key: icon.key,
       scope: "col"
@@ -2996,7 +3122,7 @@ function LiveLogvue_type_template_id_fb030824_render(_ctx, _cache, $props, $setu
       key: 0
     }, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("td", null, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", _hoisted_36, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(row.time), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", _hoisted_37, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(row.duration), 1)]), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("td", {
       title: `${row.country}, ${_ctx.fullSource(row)}`
-    }, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", _hoisted_39, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(row.country), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", _hoisted_40, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(row.source), 1)], 8, _hoisted_38), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("td", _hoisted_41, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(row.actions), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("td", _hoisted_42, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", _hoisted_43, [(Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["renderList"])(_ctx.shownIcons, icon => {
+    }, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", _hoisted_39, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(row.country), 1), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", _hoisted_40, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(row.source), 1)], 8, _hoisted_38), !_ctx.tiny ? (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("td", _hoisted_41, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(row.actions), 1)) : Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createCommentVNode"])("", true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("td", _hoisted_42, [Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementVNode"])("span", _hoisted_43, [(Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(true), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])(external_commonjs_vue_commonjs2_vue_root_Vue_["Fragment"], null, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["renderList"])(_ctx.shownIcons, icon => {
       return Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("span", {
         key: icon.key,
         class: "fwld-log__slot"
@@ -3037,7 +3163,7 @@ function LiveLogvue_type_template_id_fb030824_render(_ctx, _cache, $props, $setu
     rows: 6
   })) : (Object(external_commonjs_vue_commonjs2_vue_root_Vue_["openBlock"])(), Object(external_commonjs_vue_commonjs2_vue_root_Vue_["createElementBlock"])("p", _hoisted_52, Object(external_commonjs_vue_commonjs2_vue_root_Vue_["toDisplayString"])(_ctx.emptyText), 1))], 2);
 }
-// CONCATENATED MODULE: ./plugins/FeinwerkLiveDashboard/vue/src/LiveLog.vue?vue&type=template&id=fb030824
+// CONCATENATED MODULE: ./plugins/FeinwerkLiveDashboard/vue/src/LiveLog.vue?vue&type=template&id=5235e6f0
 
 // CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-typescript/node_modules/cache-loader/dist/cjs.js??ref--15-0!./node_modules/babel-loader/lib!./node_modules/@vue/cli-plugin-typescript/node_modules/ts-loader??ref--15-2!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/FeinwerkLiveDashboard/vue/src/LiveLog.vue?vue&type=script&lang=ts
 /*!
@@ -3095,6 +3221,9 @@ function LiveLogvue_type_template_id_fb030824_render(_ctx, _cache, $props, $setu
   computed: {
     narrow() {
       return logNarrow(this.width);
+    },
+    tiny() {
+      return logTiny(this.width, this.markWidth);
     },
     markWidth() {
       // 16 px icons with 2 px between them, and 4 px to the panel's edge
@@ -3159,7 +3288,7 @@ function LiveLogvue_type_template_id_fb030824_render(_ctx, _cache, $props, $setu
 
 
 
-LiveLogvue_type_script_lang_ts.render = LiveLogvue_type_template_id_fb030824_render
+LiveLogvue_type_script_lang_ts.render = LiveLogvue_type_template_id_5235e6f0_render
 
 /* harmony default export */ var LiveLog = (LiveLogvue_type_script_lang_ts);
 // CONCATENATED MODULE: ./node_modules/@vue/cli-plugin-babel/node_modules/cache-loader/dist/cjs.js??ref--13-0!./node_modules/@vue/cli-plugin-babel/node_modules/thread-loader/dist/cjs.js!./node_modules/babel-loader/lib!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist/templateLoader.js??ref--6!./node_modules/@vue/cli-service/node_modules/cache-loader/dist/cjs.js??ref--1-0!./node_modules/@vue/cli-service/node_modules/vue-loader-v16/dist??ref--1-1!./plugins/FeinwerkLiveDashboard/vue/src/PulseStrip.vue?vue&type=template&id=7c1157e0
@@ -4254,7 +4383,7 @@ function plainTranslate(key, ...values) {
           if (this.state.loading) {
             return data ? this.tr('OfflineRetry', this.clock(dataTime(data))) : this.tr('Loading');
           }
-          return this.tr('Offline', retryInSeconds(this.state.nextAt, this.now));
+          return data ? this.tr('OfflineNumbers', this.clock(dataTime(data)), retryInSeconds(this.state.nextAt, this.now)) : this.tr('Offline', retryInSeconds(this.state.nextAt, this.now));
         case 'delayed':
         case 'stale':
           return this.tr('Delayed', ageText(Math.max((_data$lag = data === null || data === void 0 ? void 0 : data.lag) !== null && _data$lag !== void 0 ? _data$lag : 0, (_data$overdue = data === null || data === void 0 ? void 0 : data.overdue) !== null && _data$overdue !== void 0 ? _data$overdue : 0), plainTranslate));
@@ -4524,9 +4653,11 @@ function plainTranslate(key, ...values) {
       return {
         world: this.tr('MapWorld'),
         noMap: this.tr('MapNoMap'),
+        notLoaded: this.tr('MapNotLoaded'),
         noRegions: this.tr('MapNoRegions'),
         noRegion: this.tr('MapRegionUnknown'),
-        legend: this.tr('MapLegend'),
+        // the colour scale stands where the text has its placeholder
+        legend: this.tr('MapLegend', '\n').split('\n').map(part => part.trim()),
         legendCities: this.tr('MapLegendCities', this.cityMinVisits),
         hint: this.tr('MapHint'),
         estimated: this.tr('Estimated'),
@@ -4764,9 +4895,10 @@ function plainTranslate(key, ...values) {
       if (grid) {
         this.boardWidth = grid.clientWidth;
         const gap = parseFloat(window.getComputedStyle(grid).columnGap);
-        const columns = gridColumnsFor(grid.clientWidth, gap);
+        const mapWidget = this.variant === 'map';
+        const columns = gridColumnsFor(grid.clientWidth, gap, mapWidget ? MAP_WIDGET_MIN_COLUMN : GRID_MIN_COLUMN);
         this.logColumns = logSpan(columns);
-        this.mapColumns = mapSpan(columns);
+        this.mapColumns = mapSpan(columns, mapWidget);
       }
       const band = this.band();
       if (band) {

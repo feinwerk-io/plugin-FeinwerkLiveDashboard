@@ -133,9 +133,16 @@ class GetLiveBoard extends Widget
                 return $none;
             }
 
-            return $place === PromoCard::LINE
-                ? [PromoCard::LINE => self::liveTip($line), PromoCard::CARD => null]
-                : [PromoCard::LINE => null, PromoCard::CARD => PromoCard::fromLine($line, Piwik::translate('FeinwerkLiveDashboard_PromoCardMore'))];
+            if ($place === PromoCard::LINE) {
+                return [PromoCard::LINE => self::liveTip($line), PromoCard::CARD => null];
+            }
+            $sentence = PromoCard::sentenceKey($line);
+
+            return [PromoCard::LINE => null, PromoCard::CARD => PromoCard::fromLine(
+                $line,
+                Piwik::translate('FeinwerkLiveDashboard_PromoCardMore'),
+                $sentence === '' ? '' : Piwik::translate($sentence)
+            )];
         } catch (\Throwable $e) {
             return $none;
         }

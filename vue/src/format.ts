@@ -39,20 +39,29 @@ export function formatChange(percent: number, language: string): string {
   }
 }
 
+/** from this amount on the cents only take room */
+const WHOLE_AMOUNTS_FROM = 100000;
+
 /**
- * Money with two decimals and the website's currency symbol where the language puts a currency
- * (Matomo gives the symbol, not the ISO code): the position comes from formatting a dollar amount
- * and swapping its symbol. The language's no-break spaces stay, so the symbol never starts a line
- * of its own in a narrow card.
+ * Money with two decimals (none from 100,000 on) and the website's currency symbol where the
+ * language puts a currency (Matomo gives the symbol, not the ISO code): the position comes from
+ * formatting a dollar amount and swapping its symbol. The language's no-break spaces stay, so the
+ * symbol never starts a line of its own in a narrow card.
  */
 export function formatMoney(value: number, symbol: string, language: string): string {
+  const digits = Math.abs(value) >= WHOLE_AMOUNTS_FROM ? 0 : 2;
   try {
     const parts = new Intl.NumberFormat(language, {
-      style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', useGrouping: true,
+      style: 'currency',
+      currency: 'USD',
+      currencyDisplay: 'narrowSymbol',
+      useGrouping: true,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
     }).formatToParts(value);
     return parts.map((p) => (p.type === 'currency' ? symbol : p.value)).join('');
   } catch (e) {
-    return `${value.toFixed(2)}\u00a0${symbol}`;
+    return `${value.toFixed(digits)}\u00a0${symbol}`;
   }
 }
 
